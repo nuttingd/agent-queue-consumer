@@ -1,0 +1,173 @@
+# agent-queue-consumer
+
+Generic, pluggable queue consumer that processes tasks via Claude's Agent SDK. Poll a queue, run each message through an isolated LLM conversation with custom tools, and deliver results — all with configurable concurrency, retries, and graceful shutdown.
+
+## Quick Start
+
+```typescript
+import { AgentQueueConsumer } from 'agent-queue-consumer';
+import { SqsQueueAdapter } from 'agent-queue-consumer/sqs';
+import { z } from 'zod';
+
+const consumer = new AgentQueueConsumer({
+  queueAdapter: new SqsQueueAdapter({
+    queueUrl: process.env.TASK_QUEUE_URL!,
+    region: 'us-east-1',
+  }),
+  systemPrompt: 'You are a helpful assistant. Call mark_task_completed when done.',
+  tools: [
+    {
+      name: 'lookup_customer',
+      description: 'Look up a customer by ID',
+      inputSchema: { customerId: z.string() },
+      handler: async ({ customerId }) => ({
+        content: [{ type: 'text', text: JSON.stringify(await getCustomer(customerId)) }],
+      }),
+    },
+  ],
+  concurrency: 5,
+  maxRetries: 3,
+  taskTimeout: 120_000,
+});
+
+consumer.start();
+process.on('SIGTERM', () => consumer.stop());
+```
+
+## How It Works
+
+1. **Poll** — The consumer receives messages from a `QueueAdapter`
+2. **Parse** — A `MessageHandler` extracts `TaskMessage` fields from the raw message
+3. **Process** — Each task runs as an isolated LLM conversation with two built-in tools (`mark_task_completed`, `mark_task_failed`) plus any custom tools you register
+4. **Deliver** — A `ResultHandler` receives the `TaskResult` paired with stitching metadata for downstream routing
+5. **Acknowledge** — Successfully processed messages are removed from the queue; failures retry up to `maxRetries` before dead-lettering
+
+## Message Format
+
+The default message handler expects JSON:
+
+```json
+{
+  "taskId": "task-abc-123",
+  "prompt": "Summarize this customer feedback: ...",
+  "contextMetadata": { "customerTier": "premium" },
+  "stitchingMetadata": { "correlationId": "corr-xyz", "callbackUrl": "https://..." },
+  "systemPrompt": "Optional per-message system prompt override"
+}
+```
+
+| Field | Required | LLM Visible | Description |
+|-------|----------|-------------|-------------|
+| `taskId` | Yes | No | Unique task identifier |
+| `prompt` | Yes | Yes | The task instruction sent to the LLM |
+| `contextMetadata` | No | Yes | Additional context appended to the prompt |
+| `stitchingMetadata` | No | Never | Routing/correlation data for result delivery — never exposed to the LLM |
+| `systemPrompt` | No | Yes | Per-message system prompt override |
+
+## Configuration
+
+```typescript
+interface ConsumerConfig {
+  queueAdapter: QueueAdapter;       // Required — where to read messages
+  messageHandler?: MessageHandler;  // Default: DefaultMessageHandler (JSON parser)
+  resultHandler?: ResultHandler;    // Default: LoggingResultHandler (console.log)
+  tools?: ToolDefinition[];         // Custom tools available to the LLM
+  systemPrompt?: string;            // Default system prompt for all tasks
+  model?: string;                   // Claude model to use
+  concurrency?: number;             // Max parallel tasks (default: 1)
+  maxRetries?: number;              // Retry limit before dead-letter (default: 3)
+  taskTimeout?: number;             // Per-task timeout in ms
+  heartbeatInterval?: number;       // Visibility heartbeat interval in ms (default: 15000)
+  shutdownTimeout?: number;         // Graceful shutdown timeout in ms (default: 30000)
+}
+```
+
+## Pluggable Interfaces
+
+### QueueAdapter
+
+Abstracts queue operations. Ships with `SqsQueueAdapter`; implement your own for RabbitMQ, Redis, etc.
+
+```typescript
+interface QueueAdapter {
+  receive(maxMessages: number): Promise<QueueMessage[]>;
+  acknowledge(message: QueueMessage): Promise<void>;
+  reject(message: QueueMessage): Promise<void>;
+  extendVisibility(message: QueueMessage, seconds: number): Promise<void>;
+  deadLetter(message: QueueMessage, reason: string): Promise<void>;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+```
+
+### MessageHandler
+
+Transforms raw queue messages into `TaskMessage`. Implement for custom message formats.
+
+```typescript
+interface MessageHandler {
+  parse(message: QueueMessage): Promise<TaskMessage>;
+}
+```
+
+### ResultHandler
+
+Receives task results paired with stitching metadata. Ships with `LoggingResultHandler` and `ResponseQueueResultHandler`.
+
+```typescript
+interface ResultHandler {
+  handle(result: TaskResult, stitchingMetadata: Record<string, unknown>): Promise<void>;
+}
+```
+
+### Custom Tools
+
+Register tools that the LLM can invoke during task processing. Errors in tool handlers are caught and surfaced to the LLM as error responses.
+
+```typescript
+interface ToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: ZodRawShape;
+  handler: (input: any) => Promise<ToolResult>;
+}
+```
+
+## Package Exports
+
+| Path | Contents |
+|------|----------|
+| `agent-queue-consumer` | Core consumer, types, handlers, tools |
+| `agent-queue-consumer/sqs` | `SqsQueueAdapter` (requires `@aws-sdk/client-sqs` peer dep) |
+| `agent-queue-consumer/testing` | Fakes, helpers, and contract test suites |
+
+## Testing Your Adapters
+
+The package exports reusable contract test suites to validate custom adapter implementations:
+
+```typescript
+import { describeQueueAdapter, InMemoryQueueAdapter } from 'agent-queue-consumer/testing';
+
+describeQueueAdapter({
+  createInstance: () => new MyCustomQueueAdapter(),
+  enqueueMessage: async (body) => { /* enqueue into your adapter */ },
+});
+```
+
+Available suites: `describeQueueAdapter`, `describeMessageHandler`, `describeResultHandler`.
+
+## Development
+
+```bash
+npm install
+npm test              # Run all tests (unit + integration + contract)
+npm run test:unit     # Unit tests only
+npm run test:integration  # Integration tests only
+npm run test:contract # Contract tests only
+npm run lint          # ESLint
+npm run build         # Build with tsup
+```
+
+## License
+
+MIT
