@@ -86,7 +86,7 @@ interface ConsumerConfig {
 
 ### QueueAdapter
 
-Abstracts queue operations. Ships with `SqsQueueAdapter`; implement your own for RabbitMQ, Redis, etc.
+Abstracts queue operations. Ships with adapters for SQS, RabbitMQ, BullMQ, GCP Pub/Sub, and Azure Service Bus. You can also implement your own.
 
 ```typescript
 interface QueueAdapter {
@@ -133,13 +133,76 @@ interface ToolDefinition {
 }
 ```
 
+## Queue Adapters
+
+Each adapter is a separate subpath export with its own optional peer dependency.
+
+| Adapter | Import Path | Peer Dependency |
+|---------|-------------|-----------------|
+| **AWS SQS** | `@nuttingd/agent-queue-consumer/sqs` | `@aws-sdk/client-sqs` |
+| **RabbitMQ** | `@nuttingd/agent-queue-consumer/rabbitmq` | `amqplib` |
+| **BullMQ** | `@nuttingd/agent-queue-consumer/bullmq` | `bullmq` |
+| **GCP Pub/Sub** | `@nuttingd/agent-queue-consumer/gcp-pubsub` | `@google-cloud/pubsub` |
+| **Azure Service Bus** | `@nuttingd/agent-queue-consumer/azure-service-bus` | `@azure/service-bus` |
+
+### RabbitMQ
+
+```typescript
+import { RabbitMqQueueAdapter } from '@nuttingd/agent-queue-consumer/rabbitmq';
+
+const adapter = new RabbitMqQueueAdapter({
+  url: 'amqp://localhost',
+  queueName: 'tasks',
+  deadLetterExchange: 'dlx',
+});
+```
+
+### BullMQ
+
+```typescript
+import { BullMqQueueAdapter } from '@nuttingd/agent-queue-consumer/bullmq';
+
+const adapter = new BullMqQueueAdapter({
+  queueName: 'tasks',
+  connection: { host: 'localhost', port: 6379 },
+  deadLetterQueueName: 'tasks-dlq',
+});
+```
+
+### GCP Pub/Sub
+
+```typescript
+import { PubSubQueueAdapter } from '@nuttingd/agent-queue-consumer/gcp-pubsub';
+
+const adapter = new PubSubQueueAdapter({
+  projectId: 'my-project',
+  subscriptionName: 'task-subscription',
+  deadLetterTopicName: 'task-dlt',
+});
+```
+
+### Azure Service Bus
+
+```typescript
+import { ServiceBusQueueAdapter } from '@nuttingd/agent-queue-consumer/azure-service-bus';
+
+const adapter = new ServiceBusQueueAdapter({
+  connectionString: process.env.SERVICE_BUS_CONNECTION_STRING!,
+  queueName: 'tasks',
+});
+```
+
 ## Package Exports
 
 | Path | Contents |
 |------|----------|
-| `agent-queue-consumer` | Core consumer, types, handlers, tools |
-| `agent-queue-consumer/sqs` | `SqsQueueAdapter` (requires `@aws-sdk/client-sqs` peer dep) |
-| `agent-queue-consumer/testing` | Fakes, helpers, and contract test suites |
+| `@nuttingd/agent-queue-consumer` | Core consumer, types, handlers, tools |
+| `@nuttingd/agent-queue-consumer/sqs` | `SqsQueueAdapter` (requires `@aws-sdk/client-sqs`) |
+| `@nuttingd/agent-queue-consumer/rabbitmq` | `RabbitMqQueueAdapter` (requires `amqplib`) |
+| `@nuttingd/agent-queue-consumer/bullmq` | `BullMqQueueAdapter` (requires `bullmq`) |
+| `@nuttingd/agent-queue-consumer/gcp-pubsub` | `PubSubQueueAdapter` (requires `@google-cloud/pubsub`) |
+| `@nuttingd/agent-queue-consumer/azure-service-bus` | `ServiceBusQueueAdapter` (requires `@azure/service-bus`) |
+| `@nuttingd/agent-queue-consumer/testing` | Fakes, helpers, and contract test suites |
 
 ## Testing Your Adapters
 
