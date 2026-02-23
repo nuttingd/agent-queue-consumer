@@ -1,6 +1,6 @@
 # agent-queue-consumer
 
-Generic, pluggable queue consumer that processes tasks via Claude's Agent SDK. Poll a queue, run each message through an isolated LLM conversation with custom tools, and deliver results — all with configurable concurrency, retries, and graceful shutdown.
+Generic, pluggable queue consumer that processes tasks via LLM agents. Poll a queue, run each message through an isolated LLM conversation with custom tools, and deliver results — all with configurable concurrency, retries, and graceful shutdown. Supports Claude (default) and any OpenAI-compatible backend.
 
 ## Quick Start
 
@@ -64,16 +64,78 @@ The default message handler expects JSON:
 | `stitchingMetadata` | No | Never | Routing/correlation data for result delivery — never exposed to the LLM |
 | `systemPrompt` | No | Yes | Per-message system prompt override |
 
+## Agent Backends
+
+The consumer supports pluggable LLM backends. Both provide identical tool calling parity.
+
+### Claude (Default)
+
+No configuration needed — the consumer uses Claude by default. Requires `@anthropic-ai/claude-agent-sdk` as a peer dependency.
+
+```typescript
+const consumer = new AgentQueueConsumer({
+  queueAdapter: adapter,
+  tools: [myTool],
+  systemPrompt: 'You are a helpful assistant.',
+  // No agentBackend specified — defaults to Claude
+});
+```
+
+### OpenAI-Compatible
+
+Use any OpenAI-compatible LLM (OpenAI, Azure OpenAI, local models via vLLM/Ollama, etc.). Requires `openai` as a peer dependency.
+
+```typescript
+import { OpenAiAgentBackend } from '@nuttingd/agent-queue-consumer';
+
+const consumer = new AgentQueueConsumer({
+  queueAdapter: adapter,
+  agentBackend: new OpenAiAgentBackend({
+    apiKey: process.env.OPENAI_API_KEY!,
+    model: 'gpt-4o',
+  }),
+  tools: [myTool],
+  systemPrompt: 'You are a helpful assistant.',
+});
+```
+
+### Custom Base URL
+
+Point the OpenAI backend at any OpenAI-compatible endpoint:
+
+```typescript
+new OpenAiAgentBackend({
+  apiKey: 'local-key',
+  model: 'llama-3.1-70b',
+  baseURL: 'http://localhost:8000/v1',
+});
+```
+
+### Custom Backend
+
+Implement the `AgentBackend` interface for any LLM:
+
+```typescript
+import type { AgentBackend } from '@nuttingd/agent-queue-consumer';
+
+class MyCustomBackend implements AgentBackend {
+  async processTask(task, tools, options) {
+    // Your LLM conversation loop here
+  }
+}
+```
+
 ## Configuration
 
 ```typescript
 interface ConsumerConfig {
   queueAdapter: QueueAdapter;       // Required — where to read messages
+  agentBackend?: AgentBackend;      // LLM backend (default: Claude)
   messageHandler?: MessageHandler;  // Default: DefaultMessageHandler (JSON parser)
   resultHandler?: ResultHandler;    // Default: LoggingResultHandler (console.log)
   tools?: ToolDefinition[];         // Custom tools available to the LLM
   systemPrompt?: string;            // Default system prompt for all tasks
-  model?: string;                   // Claude model to use
+  model?: string;                   // LLM model to use
   concurrency?: number;             // Max parallel tasks (default: 1)
   maxRetries?: number;              // Retry limit before dead-letter (default: 3)
   taskTimeout?: number;             // Per-task timeout in ms
@@ -202,6 +264,7 @@ const adapter = new ServiceBusQueueAdapter({
 | `@nuttingd/agent-queue-consumer/bullmq` | `BullMqQueueAdapter` (requires `bullmq`) |
 | `@nuttingd/agent-queue-consumer/gcp-pubsub` | `PubSubQueueAdapter` (requires `@google-cloud/pubsub`) |
 | `@nuttingd/agent-queue-consumer/azure-service-bus` | `ServiceBusQueueAdapter` (requires `@azure/service-bus`) |
+| `@nuttingd/agent-queue-consumer/openai-backend` | `OpenAiAgentBackend` (requires `openai`) |
 | `@nuttingd/agent-queue-consumer/testing` | Fakes, helpers, and contract test suites |
 
 ## Testing Your Adapters

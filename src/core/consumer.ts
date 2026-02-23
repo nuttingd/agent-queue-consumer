@@ -136,6 +136,7 @@ export class AgentQueueConsumer {
         model: this.config.model,
         taskTimeout: this.config.taskTimeout,
         customTools: this.config.tools,
+        agentBackend: this.config.agentBackend,
       });
 
       // Deliver result with stitching metadata

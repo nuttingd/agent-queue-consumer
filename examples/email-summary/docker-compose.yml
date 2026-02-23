@@ -30,6 +30,6 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+    env_file: .env
     environment:
       - RABBITMQ_URL=amqp://rabbitmq:5672
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
