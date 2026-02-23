@@ -15,10 +15,10 @@
 
 **Purpose**: Create the example project directory structure and shared infrastructure files
 
-- [ ] T001 Create example project directory structure: `examples/email-summary/` with subdirectories as defined in plan.md
-- [ ] T002 Create `examples/email-summary/.env.example` with `ANTHROPIC_API_KEY=your-key-here` template and comments explaining required variables
-- [ ] T003 Create `examples/email-summary/Dockerfile` using `node:20-slim` base, installing tsx, with WORKDIR `/repo` expecting the monorepo root to be bind-mounted at runtime
-- [ ] T004 Create `examples/email-summary/docker-compose.yml` with three services: `rabbitmq` (image: `rabbitmq:3-management`, ports 5672/15672, healthcheck using `rabbitmq-diagnostics -q ping` with `start_period: 15s`), `producer`, and `consumer` — both Node services using the shared Dockerfile with `volumes: [../../:/repo]` and `depends_on: rabbitmq: condition: service_healthy`. Consumer requires `ANTHROPIC_API_KEY` env var. Producer and consumer use `npx tsx` to run their respective scripts.
+- [x] T001 Create example project directory structure: `examples/email-summary/` with subdirectories as defined in plan.md
+- [x] T002 Create `examples/email-summary/.env.example` with `ANTHROPIC_API_KEY=your-key-here` template and comments explaining required variables
+- [x] T003 Create `examples/email-summary/Dockerfile` using `node:20-slim` base, installing tsx, with WORKDIR `/repo` expecting the monorepo root to be bind-mounted at runtime
+- [x] T004 Create `examples/email-summary/docker-compose.yml` with three services: `rabbitmq` (image: `rabbitmq:3-management`, ports 5672/15672, healthcheck using `rabbitmq-diagnostics -q ping` with `start_period: 15s`), `producer`, and `consumer` — both Node services using the shared Dockerfile with `volumes: [../../:/repo]` and `depends_on: rabbitmq: condition: service_healthy`. Consumer requires `ANTHROPIC_API_KEY` env var. Producer and consumer use `npx tsx` to run their respective scripts.
 
 **Checkpoint**: `docker compose config` validates without errors in `examples/email-summary/`
 
@@ -28,7 +28,7 @@
 
 **Purpose**: Create shared data and utility code used by both producer and consumer
 
-- [ ] T005 Create `examples/email-summary/sample-emails.ts` with an exported array of 5-6 realistic sample email objects, each containing `from`, `to`, `subject`, and `body` fields. Emails should cover diverse topics: meeting request, project status update, support ticket, newsletter digest, urgent escalation, and a thank-you note. Bodies should be 3-8 sentences each.
+- [x] T005 Create `examples/email-summary/sample-emails.ts` with an exported array of 5-6 realistic sample email objects, each containing `from`, `to`, `subject`, and `body` fields. Emails should cover diverse topics: meeting request, project status update, support ticket, newsletter digest, urgent escalation, and a thank-you note. Bodies should be 3-8 sentences each.
 
 **Checkpoint**: `sample-emails.ts` compiles without errors
 
@@ -42,8 +42,8 @@
 
 ### Implementation for User Story 1
 
-- [ ] T006 [US1] Create `examples/email-summary/consumer.ts` — import `AgentQueueConsumer` from `../../src/index.js` and `RabbitMqQueueAdapter` from `../../src/adapters/rabbitmq/index.js`. Configure adapter with `url: process.env.RABBITMQ_URL ?? 'amqp://rabbitmq:5672'`, `queueName: 'email-tasks'`, `deadLetterExchange: 'email-tasks-dlx'`. Register a `print_summary` tool (zod schema: `{ summary: z.string() }`) whose handler logs `[print_summary]` with the summary text to STDOUT and returns success. Set system prompt instructing the agent to summarize the email into one paragraph (max 5 sentences) and call `print_summary` with the result. Include a `connectWithRetry` wrapper that retries `adapter.start()` up to 10 times with 3-second delays on ECONNREFUSED. Wire up SIGTERM/SIGINT for graceful shutdown.
-- [ ] T007 [US1] Create `examples/email-summary/producer.ts` — use amqplib directly to connect to `process.env.RABBITMQ_URL ?? 'amqp://rabbitmq:5672'`, `assertQueue('email-tasks', { durable: true })`, then publish one sample email every 10 seconds as a JSON `TaskMessage` (`{ taskId: 'email-N', prompt: 'Summarize the following email:\n\nFrom: ...\nTo: ...\nSubject: ...\n\n<body>', stitchingMetadata: {} }`). Cycle through the sample emails array from `sample-emails.ts`. Include a connection retry wrapper similar to the consumer. Log each publish to STDOUT. Handle SIGTERM for graceful shutdown.
+- [x] T006 [US1] Create `examples/email-summary/consumer.ts` — import `AgentQueueConsumer` from `../../src/index.js` and `RabbitMqQueueAdapter` from `../../src/adapters/rabbitmq/index.js`. Configure adapter with `url: process.env.RABBITMQ_URL ?? 'amqp://rabbitmq:5672'`, `queueName: 'email-tasks'`, `deadLetterExchange: 'email-tasks-dlx'`. Register a `print_summary` tool (zod schema: `{ summary: z.string() }`) whose handler logs `[print_summary]` with the summary text to STDOUT and returns success. Set system prompt instructing the agent to summarize the email into one paragraph (max 5 sentences) and call `print_summary` with the result. Include a `connectWithRetry` wrapper that retries `adapter.start()` up to 10 times with 3-second delays on ECONNREFUSED. Wire up SIGTERM/SIGINT for graceful shutdown.
+- [x] T007 [US1] Create `examples/email-summary/producer.ts` — use amqplib directly to connect to `process.env.RABBITMQ_URL ?? 'amqp://rabbitmq:5672'`, `assertQueue('email-tasks', { durable: true })`, then publish one sample email every 10 seconds as a JSON `TaskMessage` (`{ taskId: 'email-N', prompt: 'Summarize the following email:\n\nFrom: ...\nTo: ...\nSubject: ...\n\n<body>', stitchingMetadata: {} }`). Cycle through the sample emails array from `sample-emails.ts`. Include a connection retry wrapper similar to the consumer. Log each publish to STDOUT. Handle SIGTERM for graceful shutdown.
 
 **Checkpoint**: `docker compose up` starts all 3 services; producer publishes emails; consumer prints summaries to STDOUT
 
@@ -57,7 +57,7 @@
 
 ### Implementation for User Story 2
 
-- [ ] T008 [US2] Enhance `examples/email-summary/producer.ts` — add a sequence counter that cycles through all sample emails, logging the email subject with each publish. After cycling through all emails, wrap around to the beginning with an incremented batch number in the taskId (e.g., `email-1-batch-2`). Ensure each published message has a unique `taskId` and `messageId`.
+- [x] T008 [US2] Enhance `examples/email-summary/producer.ts` — add a sequence counter that cycles through all sample emails, logging the email subject with each publish. After cycling through all emails, wrap around to the beginning with an incremented batch number in the taskId (e.g., `email-1-batch-2`). Ensure each published message has a unique `taskId` and `messageId`.
 
 **Checkpoint**: Producer continuously sends varied emails; consumer processes each with distinct summaries
 
@@ -71,7 +71,7 @@
 
 ### Implementation for User Story 3
 
-- [ ] T009 [US3] Verify error handling in `examples/email-summary/consumer.ts` — ensure the `AgentQueueConsumer` config has `maxRetries: 3` set. The package's built-in `DefaultMessageHandler` already throws on invalid JSON and missing required fields, and the consumer core already dead-letters unparseable messages. No additional code needed if the consumer is configured correctly — this task verifies the behavior works by reviewing the consumer config and documenting the expected error handling flow in the README.
+- [x] T009 [US3] Verify error handling in `examples/email-summary/consumer.ts` — ensure the `AgentQueueConsumer` config has `maxRetries: 3` set. The package's built-in `DefaultMessageHandler` already throws on invalid JSON and missing required fields, and the consumer core already dead-letters unparseable messages. No additional code needed if the consumer is configured correctly — this task verifies the behavior works by reviewing the consumer config and documenting the expected error handling flow in the README.
 
 **Checkpoint**: Malformed messages are dead-lettered; consumer continues processing valid messages
 
@@ -81,8 +81,8 @@
 
 **Purpose**: Documentation and final validation
 
-- [ ] T010 Create `examples/email-summary/README.md` with: project overview, prerequisites (Docker, Docker Compose, Anthropic API key), setup instructions (`cp .env.example .env`, edit API key, `docker compose up`), expected output showing sample summaries, how to inspect the queue via RabbitMQ Management UI at localhost:15672, how to send a custom message, how to send a malformed message to test error handling, and how to stop the environment
-- [ ] T011 End-to-end validation: run `docker compose up` in `examples/email-summary/`, verify all 3 services start, producer publishes emails, consumer prints summaries, and `docker compose down` cleans up. Verify `docker compose config` is valid YAML.
+- [x] T010 Create `examples/email-summary/README.md` with: project overview, prerequisites (Docker, Docker Compose, Anthropic API key), setup instructions (`cp .env.example .env`, edit API key, `docker compose up`), expected output showing sample summaries, how to inspect the queue via RabbitMQ Management UI at localhost:15672, how to send a custom message, how to send a malformed message to test error handling, and how to stop the environment
+- [x] T011 End-to-end validation: run `docker compose up` in `examples/email-summary/`, verify all 3 services start, producer publishes emails, consumer prints summaries, and `docker compose down` cleans up. Verify `docker compose config` is valid YAML.
 
 ---
 
