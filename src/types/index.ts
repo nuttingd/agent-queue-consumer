@@ -6,3 +6,4 @@ export type { MessageHandler } from './message-handler.js';
 export type { ResultHandler } from './result-handler.js';
 export type { ToolResult, ToolDefinition } from './tool-definition.js';
 export type { ConsumerConfig } from './consumer-config.js';
+export type { AgentBackend, BackendProcessOptions } from './agent-backend.js';
