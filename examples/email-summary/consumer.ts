@@ -48,14 +48,14 @@ async function createBackend(): Promise<AgentBackend | undefined> {
   if (backendType === 'openai') {
     const { OpenAiAgentBackend } = await import('../../src/backends/openai-agent-backend.js');
     const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      throw new Error('OPENAI_API_KEY is required when AGENT_BACKEND=openai');
+    const baseURL = process.env.OPENAI_BASE_URL;
+    if (!apiKey && !baseURL) {
+      throw new Error('OPENAI_API_KEY or OPENAI_BASE_URL is required when AGENT_BACKEND=openai');
     }
     const model = process.env.OPENAI_MODEL ?? 'gpt-4o';
-    const baseURL = process.env.OPENAI_BASE_URL;
     console.log(`[consumer] Using OpenAI backend (model: ${model}${baseURL ? `, baseURL: ${baseURL}` : ''})`);
     return new OpenAiAgentBackend({
-      apiKey,
+      ...(apiKey && { apiKey }),
       model,
       ...(baseURL && { baseURL }),
     });

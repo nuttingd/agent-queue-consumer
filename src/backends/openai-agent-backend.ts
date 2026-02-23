@@ -5,7 +5,7 @@ import type { TaskResult } from '../types/task-result.js';
 import type { ToolDefinition } from '../types/tool-definition.js';
 
 export interface OpenAiBackendConfig {
-  apiKey: string;
+  apiKey?: string;
   model: string;
   baseURL?: string;
   defaultHeaders?: Record<string, string>;
