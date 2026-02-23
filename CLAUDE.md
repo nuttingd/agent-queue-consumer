@@ -3,6 +3,8 @@
 Auto-generated from all feature plans. Last updated: 2026-02-22
 
 ## Active Technologies
+- TypeScript 5.x, targeting ES2022, Node.js 18+ + `amqplib` ^0.10, `bullmq` ^5.0, `@google-cloud/pubsub` ^4.0, `@azure/service-bus` ^7.9 (all optional peer deps) (002-queue-adapters)
+- N/A (queue adapters are stateless wrappers) (002-queue-adapters)
 
 - TypeScript 5.x, targeting ES2022, Node.js 18+ + `@anthropic-ai/claude-agent-sdk`, `zod`, `@aws-sdk/client-sqs` (optional peer dep) (001-agent-queue-consumer)
 
@@ -22,6 +24,7 @@ npm test && npm run lint
 TypeScript 5.x, targeting ES2022, Node.js 18+: Follow standard conventions
 
 ## Recent Changes
+- 002-queue-adapters: Added TypeScript 5.x, targeting ES2022, Node.js 18+ + `amqplib` ^0.10, `bullmq` ^5.0, `@google-cloud/pubsub` ^4.0, `@azure/service-bus` ^7.9 (all optional peer deps)
 
 - 001-agent-queue-consumer: Added TypeScript 5.x, targeting ES2022, Node.js 18+ + `@anthropic-ai/claude-agent-sdk`, `zod`, `@aws-sdk/client-sqs` (optional peer dep)
 
