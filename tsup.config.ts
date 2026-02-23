@@ -9,6 +9,7 @@ export default defineConfig({
     'adapters/bullmq/index': 'src/adapters/bullmq/index.ts',
     'adapters/gcp-pubsub/index': 'src/adapters/gcp-pubsub/index.ts',
     'adapters/azure-service-bus/index': 'src/adapters/azure-service-bus/index.ts',
+    'backends/openai/index': 'src/backends/openai-agent-backend.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,
