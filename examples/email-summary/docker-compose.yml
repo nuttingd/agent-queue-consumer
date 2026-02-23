@@ -1,0 +1,35 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  producer:
+    build: .
+    volumes:
+      - ../../:/repo
+    command: npx tsx examples/email-summary/producer.ts
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - RABBITMQ_URL=amqp://rabbitmq:5672
+
+  consumer:
+    build: .
+    volumes:
+      - ../../:/repo
+    command: npx tsx examples/email-summary/consumer.ts
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - RABBITMQ_URL=amqp://rabbitmq:5672
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
