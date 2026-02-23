@@ -10,3 +10,5 @@ export type { SendFunction } from './handlers/response-queue-result-handler.js';
 export { ConcurrencyManager } from './core/concurrency-manager.js';
 export { createMarkTaskCompletedTool } from './tools/mark-task-completed.js';
 export { createMarkTaskFailedTool } from './tools/mark-task-failed.js';
+export { ClaudeAgentBackend, OpenAiAgentBackend } from './backends/index.js';
+export type { OpenAiBackendConfig } from './backends/index.js';
