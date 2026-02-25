@@ -70,7 +70,7 @@ You can see the `email-tasks` queue, message rates, and any dead-lettered messag
 docker compose exec rabbitmq rabbitmqadmin publish \
   exchange=amq.default \
   routing_key=email-tasks \
-  payload='{"taskId":"custom-1","prompt":"Summarize the following email:\n\nFrom: you@example.com\nTo: team@example.com\nSubject: Friday Plans\n\nHey team, who wants to grab lunch on Friday? Thinking about trying that new ramen place downtown.","stitchingMetadata":{}}'
+  payload='{"taskId":"custom-1","prompt":"Summarize the following email:\n\nFrom: you@example.com\nTo: team@example.com\nSubject: Friday Plans\n\nHey team, who wants to grab lunch on Friday? Thinking about trying that new ramen place downtown.","correlationMetadata":{}}'
 ```
 
 ## Test Error Handling

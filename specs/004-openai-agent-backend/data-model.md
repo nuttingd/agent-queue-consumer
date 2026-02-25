@@ -46,7 +46,7 @@ Note: The Claude backend uses the Claude Agent SDK's `query()` function which ma
 
 ### Existing Entities (unchanged)
 
-- **TaskMessage**: `{ taskId, prompt, contextMetadata?, stitchingMetadata, systemPrompt? }` — unchanged
+- **TaskMessage**: `{ taskId, prompt, contextMetadata?, correlationMetadata, systemPrompt? }` — unchanged
 - **TaskResult**: `{ taskId, status: 'completed' | 'failed', result?, reason? }` — unchanged
 - **ToolDefinition**: `{ name, description, inputSchema: ZodRawShape, handler }` — unchanged
 - **ToolResult**: `{ content: Array<{ type: 'text', text: string }>, isError? }` — unchanged

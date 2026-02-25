@@ -59,7 +59,7 @@ You can publish a custom email to the queue via the RabbitMQ Management UI or us
 docker compose exec rabbitmq rabbitmqadmin publish \
   exchange=amq.default \
   routing_key=email-tasks \
-  payload='{"taskId":"custom-1","prompt":"Summarize this email:\n\nFrom: you@example.com\nTo: team@example.com\nSubject: Friday Plans\n\nHey team, who wants to grab lunch on Friday?","stitchingMetadata":{}}'
+  payload='{"taskId":"custom-1","prompt":"Summarize this email:\n\nFrom: you@example.com\nTo: team@example.com\nSubject: Friday Plans\n\nHey team, who wants to grab lunch on Friday?","correlationMetadata":{}}'
 ```
 
 ## Sending a Malformed Message (Error Handling Demo)

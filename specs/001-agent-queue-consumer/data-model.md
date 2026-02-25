@@ -30,10 +30,10 @@ Parsed representation of a queue message, split into LLM-visible and LLM-invisib
 | taskId            | string                        | Unique task identifier (extracted from message body)                   |
 | prompt            | string                        | The LLM prompt — primary task instruction (LLM-visible)               |
 | contextMetadata   | Record\<string, unknown\>?    | Optional additional context for the LLM (LLM-visible)                 |
-| stitchingMetadata | Record\<string, unknown\>     | Routing/correlation data — NEVER exposed to the LLM (LLM-invisible)   |
+| correlationMetadata | Record\<string, unknown\>     | Routing/correlation data — NEVER exposed to the LLM (LLM-invisible)   |
 | systemPrompt      | string?                       | Per-message system prompt override (LLM-visible)                      |
 
-**Trust boundary**: Only `prompt`, `contextMetadata`, and `systemPrompt` are passed to the LLM. `stitchingMetadata` is held by the consumer orchestrator and forwarded only to the `ResultHandler`.
+**Trust boundary**: Only `prompt`, `contextMetadata`, and `systemPrompt` are passed to the LLM. `correlationMetadata` is held by the consumer orchestrator and forwarded only to the `ResultHandler`.
 
 **Produced by**: `MessageHandler.parse(QueueMessage)` → `TaskMessage`
 
@@ -52,7 +52,7 @@ Output from a completed or failed task, produced when the LLM calls a built-in t
 
 **Produced by**: Built-in `mark_task_completed` or `mark_task_failed` tools.
 
-**Consumed by**: `ResultHandler.handle(TaskResult, stitchingMetadata)`.
+**Consumed by**: `ResultHandler.handle(TaskResult, correlationMetadata)`.
 
 ---
 
@@ -110,23 +110,23 @@ Transforms raw queue messages into structured TaskMessages with trust boundary s
 
 **Contract invariants**:
 - Must always produce a `taskId` and `prompt` (throw on invalid messages)
-- Must always produce `stitchingMetadata` (empty object `{}` if none present)
-- Must never include stitching metadata in `prompt`, `contextMetadata`, or `systemPrompt`
+- Must always produce `correlationMetadata` (empty object `{}` if none present)
+- Must never include correlation metadata in `prompt`, `contextMetadata`, or `systemPrompt`
 
 ---
 
 ### ResultHandler
 
-Receives task results paired with stitching metadata. Operates in pure code — no LLM involvement.
+Receives task results paired with correlation metadata. Operates in pure code — no LLM involvement.
 
 | Method                                                          | Returns          | Description                              |
 |-----------------------------------------------------------------|------------------|------------------------------------------|
-| handle(result: TaskResult, stitchingMetadata: Record\<string, unknown\>) | Promise\<void\> | Deliver/route the task result |
+| handle(result: TaskResult, correlationMetadata: Record\<string, unknown\>) | Promise\<void\> | Deliver/route the task result |
 
 **Contract invariants**:
 - Must handle both `completed` and `failed` status values
 - Must not throw for transient delivery failures (should handle its own retries internally)
-- Receives stitching metadata exactly as produced by the MessageHandler
+- Receives correlation metadata exactly as produced by the MessageHandler
 
 ---
 

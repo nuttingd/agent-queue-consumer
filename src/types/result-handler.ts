@@ -1,5 +1,5 @@
 import { TaskResult } from './task-result.js';
 
 export interface ResultHandler {
-  handle(result: TaskResult, stitchingMetadata: Record<string, unknown>): Promise<void>;
+  handle(result: TaskResult, correlationMetadata: Record<string, unknown>): Promise<void>;
 }

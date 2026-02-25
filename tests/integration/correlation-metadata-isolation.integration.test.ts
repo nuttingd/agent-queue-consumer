@@ -17,7 +17,7 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-describe('Stitching Metadata Isolation', () => {
+describe('Correlation Metadata Isolation', () => {
   let adapter: InMemoryQueueAdapter;
   let resultHandler: RecordingResultHandler;
 
@@ -27,8 +27,8 @@ describe('Stitching Metadata Isolation', () => {
     resultHandler = new RecordingResultHandler();
   });
 
-  it('stitchingMetadata is preserved in TaskMessage but never in LLM prompt', async () => {
-    const stitchingMetadata = {
+  it('correlationMetadata is preserved in TaskMessage but never in LLM prompt', async () => {
+    const correlationMetadata = {
       correlationId: 'secret-corr-id',
       callbackUrl: 'https://internal.api/webhook',
       routingKey: 'priority-queue-1',
@@ -39,16 +39,16 @@ describe('Stitching Metadata Isolation', () => {
         taskId: 'isolation-test',
         prompt: 'Process this task',
         contextMetadata: { publicKey: 'visible-data' },
-        stitchingMetadata,
+        correlationMetadata,
         systemPrompt: 'You are a test helper',
       }),
     );
 
     mockProcessTask.mockImplementation(async (task: any) => {
-      // Verify the TaskMessage has stitchingMetadata (the consumer needs it for result routing)
-      expect(task.stitchingMetadata).toEqual(stitchingMetadata);
+      // Verify the TaskMessage has correlationMetadata (the consumer needs it for result routing)
+      expect(task.correlationMetadata).toEqual(correlationMetadata);
 
-      // Verify LLM-visible fields do NOT contain stitching data
+      // Verify LLM-visible fields do NOT contain correlation data
       const promptStr = JSON.stringify(task.prompt);
       expect(promptStr).not.toContain('secret-corr-id');
       expect(promptStr).not.toContain('internal.api');
@@ -79,9 +79,9 @@ describe('Stitching Metadata Isolation', () => {
     await startPromise;
     consoleSpy.mockRestore();
 
-    // Verify result handler received the stitching metadata intact
+    // Verify result handler received the correlation metadata intact
     expect(resultHandler.handled).toHaveLength(1);
-    expect(resultHandler.handled[0].stitchingMetadata).toEqual(stitchingMetadata);
+    expect(resultHandler.handled[0].correlationMetadata).toEqual(correlationMetadata);
     expect(mockProcessTask).toHaveBeenCalledOnce();
   });
 });

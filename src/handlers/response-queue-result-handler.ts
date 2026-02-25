@@ -5,8 +5,8 @@ export type SendFunction = (body: string) => Promise<void>;
 export class ResponseQueueResultHandler implements ResultHandler {
   constructor(private readonly send: SendFunction) {}
 
-  async handle(result: TaskResult, stitchingMetadata: Record<string, unknown>): Promise<void> {
-    const payload = JSON.stringify({ result, stitchingMetadata });
+  async handle(result: TaskResult, correlationMetadata: Record<string, unknown>): Promise<void> {
+    const payload = JSON.stringify({ result, correlationMetadata });
     try {
       await this.send(payload);
     } catch (error) {

@@ -75,14 +75,14 @@
 - Single tool with status field: Less clear intent in the LLM's prompt; two distinct tools give the LLM unambiguous options.
 - Custom stop mechanism outside MCP: Would break the standard tool pattern and require special handling.
 
-## Decision 6: Stitching Metadata Isolation
+## Decision 6: Correlation Metadata Isolation
 
-**Decision**: The `MessageHandler.parse()` method returns a `TaskMessage` with two separate fields: `prompt` (+ optional `contextMetadata`) for LLM-visible data, and `stitchingMetadata` for routing data. The consumer only passes `prompt`/`contextMetadata` to the LLM. Stitching metadata is held in the consumer's orchestration layer and passed directly to the `ResultHandler` after completion.
+**Decision**: The `MessageHandler.parse()` method returns a `TaskMessage` with two separate fields: `prompt` (+ optional `contextMetadata`) for LLM-visible data, and `correlationMetadata` for routing data. The consumer only passes `prompt`/`contextMetadata` to the LLM. Correlation Metadata is held in the consumer's orchestration layer and passed directly to the `ResultHandler` after completion.
 
-**Rationale**: This is the simplest enforcement of the trust boundary. The message handler is the single point where raw queue messages are split into LLM-visible and LLM-invisible layers. Since custom tools receive only what the LLM provides (tool inputs from the LLM's context), and the consumer never injects stitching metadata into the LLM conversation, tools have no access to it by design.
+**Rationale**: This is the simplest enforcement of the trust boundary. The message handler is the single point where raw queue messages are split into LLM-visible and LLM-invisible layers. Since custom tools receive only what the LLM provides (tool inputs from the LLM's context), and the consumer never injects correlation metadata into the LLM conversation, tools have no access to it by design.
 
 **Alternatives considered**:
-- Encryption of stitching metadata: Over-engineered; the simpler approach of never passing it to the LLM is sufficient.
+- Encryption of correlation metadata: Over-engineered; the simpler approach of never passing it to the LLM is sufficient.
 - Separate message envelope: Essentially the same approach but with different naming.
 
 ## Decision 7: Project Configuration

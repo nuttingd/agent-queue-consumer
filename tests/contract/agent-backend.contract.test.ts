@@ -19,7 +19,7 @@ function createTask(overrides: Partial<TaskMessage> = {}): TaskMessage {
   return {
     taskId: 'task-1',
     prompt: 'Test prompt',
-    stitchingMetadata: { correlationId: 'corr-1' },
+    correlationMetadata: { correlationId: 'corr-1' },
     ...overrides,
   };
 }

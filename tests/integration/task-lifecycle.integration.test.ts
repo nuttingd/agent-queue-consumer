@@ -49,7 +49,7 @@ describe('Task Lifecycle Integration', () => {
       JSON.stringify({
         taskId: 'task-1',
         prompt: 'Calculate 2+2',
-        stitchingMetadata: { correlationId: 'corr-1', callbackUrl: 'http://internal/callback' },
+        correlationMetadata: { correlationId: 'corr-1', callbackUrl: 'http://internal/callback' },
       }),
     );
 
@@ -66,14 +66,14 @@ describe('Task Lifecycle Integration', () => {
 
     await startProcessAndStop(consumer);
 
-    // Verify result handler received result with stitching metadata
+    // Verify result handler received result with correlation metadata
     expect(resultHandler.handled).toHaveLength(1);
     expect(resultHandler.handled[0].result).toEqual({
       taskId: 'task-1',
       status: 'completed',
       result: { answer: 4 },
     });
-    expect(resultHandler.handled[0].stitchingMetadata).toEqual({
+    expect(resultHandler.handled[0].correlationMetadata).toEqual({
       correlationId: 'corr-1',
       callbackUrl: 'http://internal/callback',
     });
@@ -89,7 +89,7 @@ describe('Task Lifecycle Integration', () => {
       JSON.stringify({
         taskId: 'task-2',
         prompt: 'Impossible task',
-        stitchingMetadata: { correlationId: 'corr-2' },
+        correlationMetadata: { correlationId: 'corr-2' },
       }),
     );
 
@@ -106,11 +106,11 @@ describe('Task Lifecycle Integration', () => {
 
     await startProcessAndStop(consumer);
 
-    // Verify result handler received failure with stitching metadata
+    // Verify result handler received failure with correlation metadata
     expect(resultHandler.handled).toHaveLength(1);
     expect(resultHandler.handled[0].result.status).toBe('failed');
     expect(resultHandler.handled[0].result.reason).toBe('Cannot process this request');
-    expect(resultHandler.handled[0].stitchingMetadata).toEqual({
+    expect(resultHandler.handled[0].correlationMetadata).toEqual({
       correlationId: 'corr-2',
     });
 
@@ -140,8 +140,8 @@ describe('Task Lifecycle Integration', () => {
     expect(resultHandler.handled).toHaveLength(0);
   });
 
-  it('preserves stitching metadata through the full pipeline', async () => {
-    const stitchingMetadata = {
+  it('preserves correlation metadata through the full pipeline', async () => {
+    const correlationMetadata = {
       correlationId: 'unique-corr-id',
       callbackUrl: 'https://api.example.com/webhook',
       sourceQueue: 'task-queue-prod',
@@ -152,7 +152,7 @@ describe('Task Lifecycle Integration', () => {
       JSON.stringify({
         taskId: 'task-4',
         prompt: 'Process this',
-        stitchingMetadata,
+        correlationMetadata,
       }),
     );
 
@@ -169,7 +169,7 @@ describe('Task Lifecycle Integration', () => {
 
     await startProcessAndStop(consumer);
 
-    // Verify ALL stitching metadata fields arrive at result handler
-    expect(resultHandler.handled[0].stitchingMetadata).toEqual(stitchingMetadata);
+    // Verify ALL correlation metadata fields arrive at result handler
+    expect(resultHandler.handled[0].correlationMetadata).toEqual(correlationMetadata);
   });
 });

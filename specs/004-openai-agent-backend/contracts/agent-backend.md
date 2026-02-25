@@ -29,7 +29,7 @@ interface BackendProcessOptions {
 ### Input
 
 1. `task.prompt` is the primary user message. If `task.contextMetadata` is non-empty, append it as `\n\nContext:\n<JSON>` to the prompt.
-2. `task.stitchingMetadata` MUST NOT be sent to the LLM.
+2. `task.correlationMetadata` MUST NOT be sent to the LLM.
 3. `task.systemPrompt` overrides `options.systemPrompt` if both are provided.
 4. `tools` always includes `mark_task_completed` and `mark_task_failed` as the first two entries.
 

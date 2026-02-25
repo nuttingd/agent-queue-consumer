@@ -20,7 +20,7 @@ function createTask(overrides: Partial<TaskMessage> = {}): TaskMessage {
   return {
     taskId: 'task-1',
     prompt: 'Do something',
-    stitchingMetadata: { correlationId: 'corr-1' },
+    correlationMetadata: { correlationId: 'corr-1' },
     ...overrides,
   };
 }
@@ -424,10 +424,10 @@ describe('OpenAiAgentBackend', () => {
     expect(userMessage.content).toContain('value');
   });
 
-  it('does not include stitchingMetadata in any LLM-visible data', async () => {
+  it('does not include correlationMetadata in any LLM-visible data', async () => {
     const { completedTool, failedTool } = createCompletionTools('task-1');
     const taskWithStitching = createTask({
-      stitchingMetadata: { secret: 'routing-key', callbackUrl: 'http://internal' },
+      correlationMetadata: { secret: 'routing-key', callbackUrl: 'http://internal' },
     });
 
     mockCreate.mockResolvedValueOnce(

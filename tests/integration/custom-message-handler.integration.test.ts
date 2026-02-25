@@ -38,7 +38,7 @@ describe('Custom Message Handler Integration', () => {
         return {
           taskId,
           prompt,
-          stitchingMetadata: JSON.parse(metaJson),
+          correlationMetadata: JSON.parse(metaJson),
         };
       },
     };
@@ -46,7 +46,7 @@ describe('Custom Message Handler Integration', () => {
     mockProcessTask.mockImplementation(async (task: any) => {
       expect(task.taskId).toBe('task-custom');
       expect(task.prompt).toBe('Do something special');
-      expect(task.stitchingMetadata).toEqual({ key: 'val' });
+      expect(task.correlationMetadata).toEqual({ key: 'val' });
       return { taskId: task.taskId, status: 'completed', result: 'done' };
     });
 
@@ -65,7 +65,7 @@ describe('Custom Message Handler Integration', () => {
 
     expect(mockProcessTask).toHaveBeenCalledOnce();
     expect(resultHandler.handled).toHaveLength(1);
-    expect(resultHandler.handled[0].stitchingMetadata).toEqual({ key: 'val' });
+    expect(resultHandler.handled[0].correlationMetadata).toEqual({ key: 'val' });
   });
 
   it('supports per-message system prompt override', async () => {
@@ -73,7 +73,7 @@ describe('Custom Message Handler Integration', () => {
       JSON.stringify({
         taskId: 'task-prompt',
         prompt: 'Do task',
-        stitchingMetadata: {},
+        correlationMetadata: {},
         systemPrompt: 'You are a specialized assistant for this task',
       }),
     );
@@ -105,7 +105,7 @@ describe('Custom Message Handler Integration', () => {
       JSON.stringify({
         taskId: 'task-default',
         prompt: 'Standard message',
-        stitchingMetadata: { source: 'test' },
+        correlationMetadata: { source: 'test' },
       }),
     );
 

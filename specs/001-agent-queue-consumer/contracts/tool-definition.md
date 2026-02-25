@@ -40,7 +40,7 @@ interface ToolResult {
 - MUST set `isError: true` if the operation failed (this surfaces the error to the LLM as a tool error response, allowing it to adapt)
 - MUST NOT throw unhandled exceptions — catch errors and return `{ content: [...], isError: true }`
 - MAY perform async operations (network calls, DB queries, etc.)
-- MUST NOT access stitching metadata (it is not available in the tool execution context by design)
+- MUST NOT access correlation metadata (it is not available in the tool execution context by design)
 
 ## Registration
 

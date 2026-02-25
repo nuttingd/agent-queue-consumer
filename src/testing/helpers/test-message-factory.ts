@@ -6,7 +6,7 @@ export function createQueueMessage(overrides: Partial<QueueMessage> = {}): Queue
     body: JSON.stringify({
       taskId: 'task-1',
       prompt: 'Test prompt',
-      stitchingMetadata: { correlationId: 'corr-1' },
+      correlationMetadata: { correlationId: 'corr-1' },
     }),
     attributes: {},
     receiveCount: 1,
@@ -19,7 +19,7 @@ export function createTaskMessage(overrides: Partial<TaskMessage> = {}): TaskMes
   return {
     taskId: 'task-1',
     prompt: 'Test prompt',
-    stitchingMetadata: { correlationId: 'corr-1' },
+    correlationMetadata: { correlationId: 'corr-1' },
     ...overrides,
   };
 }

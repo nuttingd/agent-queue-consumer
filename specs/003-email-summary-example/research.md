@@ -39,7 +39,7 @@
 ## Decision 7: Message Payload Format
 
 - **Decision**: The producer publishes JSON matching the `TaskMessage` interface expected by `DefaultMessageHandler`
-- **Rationale**: The default handler validates: `taskId` (string, required), `prompt` (string, required), `stitchingMetadata` (object, defaults to `{}`), `contextMetadata` (object, optional), `systemPrompt` (string, optional). The email content (from, to, subject, body) should be embedded in the `prompt` field so the LLM can read it. `contextMetadata` can hold structured email fields for reference.
+- **Rationale**: The default handler validates: `taskId` (string, required), `prompt` (string, required), `correlationMetadata` (object, defaults to `{}`), `contextMetadata` (object, optional), `systemPrompt` (string, optional). The email content (from, to, subject, body) should be embedded in the `prompt` field so the LLM can read it. `contextMetadata` can hold structured email fields for reference.
 - **Alternatives considered**: Custom MessageHandler (unnecessary — default handler works fine if we format the prompt correctly)
 
 ## Decision 8: Sample Email Data

@@ -9,7 +9,7 @@
 
 ### Session 2026-02-22
 
-- Q: Where do task completion results go and how does the originating system learn a task completed? → A: Pluggable result handler with a built-in response-queue handler provided as a convenience option (Option D). Critically, task messages carry "stitching metadata" that is never exposed to the LLM — result routing and delivery is handled entirely by deterministic code using this metadata, ensuring no data leaks across context boundaries and no reliance on LLM-generated routing decisions.
+- Q: Where do task completion results go and how does the originating system learn a task completed? → A: Pluggable result handler with a built-in response-queue handler provided as a convenience option (Option D). Critically, task messages carry "correlation metadata" that is never exposed to the LLM — result routing and delivery is handled entirely by deterministic code using this metadata, ensuring no data leaks across context boundaries and no reliance on LLM-generated routing decisions.
 - Q: Should the LLM have a way to explicitly signal it cannot complete a task? → A: Yes. A separate "mark task failed" built-in tool allows the LLM to fail fast with a structured reason, triggering the result handler with failure status and avoiding wasteful timeouts.
 - Q: Should the consumer auto-extend message visibility timeout during long-running tasks? → A: Yes. The consumer automatically heartbeats the visibility timeout at regular intervals while a task is in progress, preventing duplicate processing without requiring developers to manually tune queue timeout values.
 - Q: Should each task get a fully isolated LLM conversation? → A: Yes, fully isolated. Each task starts a fresh conversation with no shared state. The only common element across tasks is the system prompt configured at the consumer level (or overridden per-message by the message handler). No conversation history, tool results, or context carries over between tasks.
@@ -29,25 +29,25 @@ As a developer using this package, I configure a consumer with a queue source an
 
 1. **Given** a consumer configured with a queue source and no custom tools, **When** a message with a valid task prompt arrives in the queue, **Then** the consumer reads the message, sends the prompt to the LLM with the built-in completion tool, and removes the message from the queue after the LLM marks the task completed.
 2. **Given** a consumer is running and the queue is empty, **When** a new message is published to the queue, **Then** the consumer picks up the message within the configured polling interval and begins processing it.
-3. **Given** a consumer has started processing a task, **When** the LLM calls the "mark task completed" tool with a result, **Then** the consumer passes the result along with the message's stitching metadata to the configured result handler, and removes the message from the queue.
-4. **Given** a consumer has started processing a task, **When** the LLM determines the task cannot be completed and calls the "mark task failed" tool with a failure reason, **Then** the consumer passes the failure result and stitching metadata to the result handler, removes the message from the queue, and does not retry.
+3. **Given** a consumer has started processing a task, **When** the LLM calls the "mark task completed" tool with a result, **Then** the consumer passes the result along with the message's correlation metadata to the configured result handler, and removes the message from the queue.
+4. **Given** a consumer has started processing a task, **When** the LLM determines the task cannot be completed and calls the "mark task failed" tool with a failure reason, **Then** the consumer passes the failure result and correlation metadata to the result handler, removes the message from the queue, and does not retry.
 
 ---
 
-### User Story 2 - Task Result Reporting with Stitching Metadata (Priority: P2)
+### User Story 2 - Task Result Reporting with Correlation Metadata (Priority: P2)
 
-As a developer, I configure a result handler that determines what happens with completed task results. The consumer provides a pluggable result handler interface and includes a built-in response-queue handler as a convenience. Each task message carries stitching metadata (e.g., correlation IDs, callback destinations, originating system identifiers) that is never exposed to the LLM. When a task completes, the consumer passes the LLM's result together with the stitching metadata to the result handler, which uses pure code logic to route and deliver the result. This ensures result routing is deterministic and cannot be influenced by LLM hallucination.
+As a developer, I configure a result handler that determines what happens with completed task results. The consumer provides a pluggable result handler interface and includes a built-in response-queue handler as a convenience. Each task message carries correlation metadata (e.g., correlation IDs, callback destinations, originating system identifiers) that is never exposed to the LLM. When a task completes, the consumer passes the LLM's result together with the correlation metadata to the result handler, which uses pure code logic to route and deliver the result. This ensures result routing is deterministic and cannot be influenced by LLM hallucination.
 
-**Why this priority**: Without result reporting, the originating system has no way to know a task completed or to receive its output. The stitching metadata separation is a core trust boundary that ensures data isolation between the LLM context and the routing layer.
+**Why this priority**: Without result reporting, the originating system has no way to know a task completed or to receive its output. The correlation metadata separation is a core trust boundary that ensures data isolation between the LLM context and the routing layer.
 
-**Independent Test**: Can be fully tested by sending a task message with stitching metadata (e.g., a correlation ID and callback destination), verifying the LLM never receives the stitching metadata in its context, and verifying the result handler receives both the task result and the stitching metadata after completion.
+**Independent Test**: Can be fully tested by sending a task message with correlation metadata (e.g., a correlation ID and callback destination), verifying the LLM never receives the correlation metadata in its context, and verifying the result handler receives both the task result and the correlation metadata after completion.
 
 **Acceptance Scenarios**:
 
-1. **Given** a consumer configured with a custom result handler and a task message containing stitching metadata, **When** the LLM completes the task, **Then** the result handler receives the LLM's result payload and the full stitching metadata, and the stitching metadata was never included in any LLM prompt or tool context.
-2. **Given** a consumer configured with the built-in response-queue result handler, **When** a task completes, **Then** the result is published to the configured output queue with the stitching metadata attached for downstream correlation.
-3. **Given** a task message with stitching metadata containing a correlation ID, **When** the LLM processes the task and its tools, **Then** the correlation ID is not present in any data the LLM can access (prompts, tool inputs, tool outputs, system instructions).
-4. **Given** a consumer with no result handler configured, **When** a task completes, **Then** the result is logged with the stitching metadata for observability but no external delivery occurs.
+1. **Given** a consumer configured with a custom result handler and a task message containing correlation metadata, **When** the LLM completes the task, **Then** the result handler receives the LLM's result payload and the full correlation metadata, and the correlation metadata was never included in any LLM prompt or tool context.
+2. **Given** a consumer configured with the built-in response-queue result handler, **When** a task completes, **Then** the result is published to the configured output queue with the correlation metadata attached for downstream correlation.
+3. **Given** a task message with correlation metadata containing a correlation ID, **When** the LLM processes the task and its tools, **Then** the correlation ID is not present in any data the LLM can access (prompts, tool inputs, tool outputs, system instructions).
+4. **Given** a consumer with no result handler configured, **When** a task completes, **Then** the result is logged with the correlation metadata for observability but no external delivery occurs.
 
 ---
 
@@ -121,8 +121,8 @@ As a developer, I can configure how many tasks the consumer processes simultaneo
 - What happens when a custom tool throws an unexpected error during LLM processing? The error should be surfaced to the LLM as a tool error response so it can decide how to proceed (retry the tool, try a different approach, or fail the task).
 - What happens when the consumer is shut down while tasks are in progress? The consumer should attempt a graceful shutdown, waiting for in-progress tasks to complete up to a configurable shutdown timeout before forcing termination. Unacknowledged messages return to the queue per standard queue behavior.
 - What happens when the LLM never calls the "mark task completed" tool? The task should time out after the configured maximum processing duration and be treated as a failure, triggering retry logic.
-- What happens when a task fails after retries and a result handler is configured? The result handler should receive a failure result (with error context) paired with the stitching metadata, so the originating system can be notified of the failure.
-- What happens if a custom tool implementation accidentally includes stitching metadata in its response? The consumer's message handler is responsible for the initial separation; stitching metadata is never passed into the LLM processing context, so custom tools have no access to it by design.
+- What happens when a task fails after retries and a result handler is configured? The result handler should receive a failure result (with error context) paired with the correlation metadata, so the originating system can be notified of the failure.
+- What happens if a custom tool implementation accidentally includes correlation metadata in its response? The consumer's message handler is responsible for the initial separation; correlation metadata is never passed into the LLM processing context, so custom tools have no access to it by design.
 - What happens if the visibility timeout heartbeat fails (e.g., queue connection temporarily lost)? The consumer should log the failure and continue processing the task. If the connection is not restored before the queue's visibility timeout expires, the message may become visible to another consumer, but the current consumer still attempts to complete. The at-least-once delivery model and consumer-side idempotency assumption handle this scenario.
 
 ## Requirements *(mandatory)*
@@ -133,18 +133,18 @@ As a developer, I can configure how many tasks the consumer processes simultaneo
 - **FR-002**: System MUST send each task's prompt to an LLM along with all registered tools (both built-in and custom).
 - **FR-003**: System MUST provide a built-in "mark task completed" tool that the LLM calls to signal successful task completion, accepting a result payload.
 - **FR-004**: System MUST provide a built-in "mark task failed" tool that the LLM calls to explicitly signal it cannot complete a task, accepting a structured failure reason.
-- **FR-005**: When the LLM calls "mark task failed", the system MUST invoke the result handler with a failure status, the failure reason, and the stitching metadata, then remove the message from the queue (no retry, since the LLM has determined the task is not completable).
+- **FR-005**: When the LLM calls "mark task failed", the system MUST invoke the result handler with a failure status, the failure reason, and the correlation metadata, then remove the message from the queue (no retry, since the LLM has determined the task is not completable).
 - **FR-006**: System MUST remove successfully completed messages from the queue after the LLM marks them complete and the result handler has been invoked.
 - **FR-007**: System MUST create a fully isolated LLM conversation for each task with no shared state between tasks. The only common element is the system prompt configured at the consumer level or overridden per-message by the message handler.
 - **FR-008**: System MUST NOT carry over conversation history, tool results, or any context from one task's LLM conversation to another.
 - **FR-009**: System MUST allow developers to register custom tools that the LLM can invoke during task processing.
 - **FR-010**: System MUST allow developers to provide a custom message handler that controls how raw queue messages are transformed into LLM prompts and context.
 - **FR-011**: System MUST provide a default message handler that extracts the prompt directly from the message body for standard message formats.
-- **FR-012**: System MUST support a pluggable result handler that receives the LLM's task result and the message's stitching metadata after task completion.
-- **FR-013**: System MUST provide a built-in response-queue result handler that publishes task results with stitching metadata to a configurable output queue.
-- **FR-014**: When no result handler is configured, the system MUST log the task result with stitching metadata for observability without performing external delivery.
-- **FR-015**: System MUST enforce a strict separation between LLM-visible data (prompt, tool context) and stitching metadata — stitching metadata MUST never be included in any LLM prompt, system instruction, or tool input/output.
-- **FR-016**: System MUST route and deliver task results using deterministic code logic driven by stitching metadata, with no LLM involvement in routing decisions.
+- **FR-012**: System MUST support a pluggable result handler that receives the LLM's task result and the message's correlation metadata after task completion.
+- **FR-013**: System MUST provide a built-in response-queue result handler that publishes task results with correlation metadata to a configurable output queue.
+- **FR-014**: When no result handler is configured, the system MUST log the task result with correlation metadata for observability without performing external delivery.
+- **FR-015**: System MUST enforce a strict separation between LLM-visible data (prompt, tool context) and correlation metadata — correlation metadata MUST never be included in any LLM prompt, system instruction, or tool input/output.
+- **FR-016**: System MUST route and deliver task results using deterministic code logic driven by correlation metadata, with no LLM involvement in routing decisions.
 - **FR-017**: System MUST automatically extend the message visibility timeout at regular intervals while a task is actively being processed, preventing the queue from making the message visible to other consumers during long-running tasks.
 - **FR-018**: The visibility timeout heartbeat MUST stop immediately when a task completes, fails, or times out.
 - **FR-019**: System MUST retry failed tasks up to a configurable maximum retry count before moving them to a dead-letter destination.
@@ -160,11 +160,11 @@ As a developer, I can configure how many tasks the consumer processes simultaneo
 
 ### Key Entities
 
-- **Task Message**: A message from the queue representing a unit of work. Contains two distinct data layers: (1) LLM-visible data — an identifier, a prompt, and optional context metadata that the LLM may use; and (2) stitching metadata — routing and correlation data (e.g., correlation IDs, callback destinations, originating system identifiers) that is never exposed to the LLM and is used exclusively by deterministic code for result delivery and tracing.
+- **Task Message**: A message from the queue representing a unit of work. Contains two distinct data layers: (1) LLM-visible data — an identifier, a prompt, and optional context metadata that the LLM may use; and (2) correlation metadata — routing and correlation data (e.g., correlation IDs, callback destinations, originating system identifiers) that is never exposed to the LLM and is used exclusively by deterministic code for result delivery and tracing.
 - **Tool**: A capability exposed to the LLM during task processing. Has a name, description, input schema, and an execution function. Tools are either built-in (provided by the package — "mark task completed" and "mark task failed") or custom (provided by the developer).
-- **Task Result**: The output produced when the LLM calls "mark task completed" or "mark task failed". Contains the completion status (success/failure), any result data or failure reason. After completion, the consumer pairs this with the original message's stitching metadata and passes both to the result handler.
-- **Result Handler**: A pluggable component that receives a task result and stitching metadata after task completion. Responsible for delivering results to the originating system. Operates entirely in deterministic code with no LLM involvement. The package provides a built-in response-queue handler; developers can supply custom handlers.
-- **Stitching Metadata**: Opaque routing and correlation data attached to a task message that is strictly excluded from the LLM's context. Used by the consumer and result handler for result routing, tracing, and correlation with the originating system.
+- **Task Result**: The output produced when the LLM calls "mark task completed" or "mark task failed". Contains the completion status (success/failure), any result data or failure reason. After completion, the consumer pairs this with the original message's correlation metadata and passes both to the result handler.
+- **Result Handler**: A pluggable component that receives a task result and correlation metadata after task completion. Responsible for delivering results to the originating system. Operates entirely in deterministic code with no LLM involvement. The package provides a built-in response-queue handler; developers can supply custom handlers.
+- **Correlation Metadata**: Opaque routing and correlation data attached to a task message that is strictly excluded from the LLM's context. Used by the consumer and result handler for result routing, tracing, and correlation with the originating system.
 - **Consumer Configuration**: The set of parameters that define how the consumer operates, including queue connection details, concurrency, timeouts, retry limits, registered tools, message handler, result handler, and a default system prompt shared across all tasks.
 - **Message Handler**: A pluggable component responsible for transforming raw queue messages into the prompt and context that the LLM receives. Developers provide custom handlers to support different message formats.
 

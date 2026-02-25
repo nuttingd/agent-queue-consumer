@@ -54,7 +54,7 @@ export class ClaudeAgentBackend implements AgentBackend {
       tools: sdkTools,
     });
 
-    // Build prompt — include contextMetadata if present, NEVER include stitchingMetadata
+    // Build prompt — include contextMetadata if present, NEVER include correlationMetadata
     let prompt = task.prompt;
     if (task.contextMetadata && Object.keys(task.contextMetadata).length > 0) {
       prompt += `\n\nContext:\n${JSON.stringify(task.contextMetadata, null, 2)}`;

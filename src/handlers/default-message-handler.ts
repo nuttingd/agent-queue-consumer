@@ -27,7 +27,7 @@ export class DefaultMessageHandler implements MessageHandler {
       taskId: body.taskId,
       prompt: body.prompt,
       contextMetadata: body.contextMetadata as Record<string, unknown> | undefined,
-      stitchingMetadata: (body.stitchingMetadata as Record<string, unknown>) ?? {},
+      correlationMetadata: (body.correlationMetadata as Record<string, unknown>) ?? {},
       systemPrompt: body.systemPrompt as string | undefined,
     };
   }

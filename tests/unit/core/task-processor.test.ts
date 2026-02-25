@@ -54,7 +54,7 @@ describe('processTask', () => {
   const baseTask: TaskMessage = {
     taskId: 'task-1',
     prompt: 'Do something',
-    stitchingMetadata: { correlationId: 'corr-1' },
+    correlationMetadata: { correlationId: 'corr-1' },
   };
 
   beforeEach(() => {
@@ -151,12 +151,12 @@ describe('processTask', () => {
     expect(result.reason).toContain('without calling a completion tool');
   });
 
-  it('does not include stitchingMetadata in any LLM-visible data', async () => {
+  it('does not include correlationMetadata in any LLM-visible data', async () => {
     mockQuery.mockReturnValue(createToolCallingQuery('mark_task_completed', { result: 'done' }));
 
     await processTask({
       ...baseTask,
-      stitchingMetadata: { secret: 'routing-key', callbackUrl: 'http://internal' },
+      correlationMetadata: { secret: 'routing-key', callbackUrl: 'http://internal' },
     });
 
     const callArgs = mockQuery.mock.calls[0][0];

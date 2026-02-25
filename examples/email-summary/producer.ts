@@ -63,7 +63,7 @@ async function main(): Promise<void> {
     const payload = JSON.stringify({
       taskId,
       prompt: formatEmailPrompt(email),
-      stitchingMetadata: {},
+      correlationMetadata: {},
     });
 
     channel.sendToQueue(QUEUE_NAME, Buffer.from(payload), {

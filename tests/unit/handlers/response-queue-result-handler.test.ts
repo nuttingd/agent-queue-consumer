@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { ResponseQueueResultHandler } from '../../../src/handlers/response-queue-result-handler.js';
 
 describe('ResponseQueueResultHandler', () => {
-  it('sends JSON with TaskResult and stitchingMetadata', async () => {
+  it('sends JSON with TaskResult and correlationMetadata', async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     const handler = new ResponseQueueResultHandler(send);
 
@@ -18,7 +18,7 @@ describe('ResponseQueueResultHandler', () => {
       status: 'completed',
       result: { answer: 42 },
     });
-    expect(payload.stitchingMetadata).toEqual({
+    expect(payload.correlationMetadata).toEqual({
       correlationId: 'corr-1',
       callbackUrl: 'http://example.com',
     });

@@ -4,7 +4,7 @@ import { LoggingResultHandler } from '../../../src/handlers/logging-result-handl
 describe('LoggingResultHandler', () => {
   const handler = new LoggingResultHandler();
 
-  it('logs completed result with stitching metadata', async () => {
+  it('logs completed result with correlation metadata', async () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
     await handler.handle(
@@ -21,7 +21,7 @@ describe('LoggingResultHandler', () => {
     consoleSpy.mockRestore();
   });
 
-  it('logs failed result with stitching metadata', async () => {
+  it('logs failed result with correlation metadata', async () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
     await handler.handle(
