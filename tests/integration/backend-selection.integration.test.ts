@@ -60,7 +60,7 @@ describe('Backend Selection', () => {
       {
         taskId: 'test-1',
         prompt: 'Test task',
-        stitchingMetadata: {},
+        correlationMetadata: {},
       },
       {
         // No agentBackend — should default to Claude
@@ -108,7 +108,7 @@ describe('Backend Selection', () => {
       {
         taskId: 'test-2',
         prompt: 'Test task',
-        stitchingMetadata: {},
+        correlationMetadata: {},
       },
       {
         agentBackend: backend,
@@ -140,7 +140,7 @@ describe('Backend Selection', () => {
       {
         taskId: 'test-3',
         prompt: 'Test task',
-        stitchingMetadata: {},
+        correlationMetadata: {},
       },
       {
         agentBackend: customBackend,

@@ -9,7 +9,7 @@ describeMessageHandler({
       body: JSON.stringify({
         taskId: 'task-contract',
         prompt: 'Contract test prompt',
-        stitchingMetadata: { key: 'value' },
+        correlationMetadata: { key: 'value' },
       }),
     }),
   createInvalidMessage: () =>

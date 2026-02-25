@@ -11,7 +11,7 @@ describe('DefaultMessageHandler', () => {
         taskId: 'task-1',
         prompt: 'Do something',
         contextMetadata: { key: 'value' },
-        stitchingMetadata: { correlationId: 'corr-1' },
+        correlationMetadata: { correlationId: 'corr-1' },
         systemPrompt: 'You are a helper',
       }),
     });
@@ -22,7 +22,7 @@ describe('DefaultMessageHandler', () => {
       taskId: 'task-1',
       prompt: 'Do something',
       contextMetadata: { key: 'value' },
-      stitchingMetadata: { correlationId: 'corr-1' },
+      correlationMetadata: { correlationId: 'corr-1' },
       systemPrompt: 'You are a helper',
     });
   });
@@ -36,7 +36,7 @@ describe('DefaultMessageHandler', () => {
 
     expect(result.taskId).toBe('task-2');
     expect(result.prompt).toBe('Minimal');
-    expect(result.stitchingMetadata).toEqual({});
+    expect(result.correlationMetadata).toEqual({});
     expect(result.contextMetadata).toBeUndefined();
     expect(result.systemPrompt).toBeUndefined();
   });
@@ -65,19 +65,19 @@ describe('DefaultMessageHandler', () => {
     await expect(handler.parse(message)).rejects.toThrow('body is not an object');
   });
 
-  it('does not leak stitchingMetadata into other fields', async () => {
+  it('does not leak correlationMetadata into other fields', async () => {
     const message = createQueueMessage({
       body: JSON.stringify({
         taskId: 'task-1',
         prompt: 'Test',
-        stitchingMetadata: { secret: 'routing-key' },
+        correlationMetadata: { secret: 'routing-key' },
       }),
     });
 
     const result = await handler.parse(message);
 
-    // stitchingMetadata should only be in its own field
-    expect(result.stitchingMetadata).toEqual({ secret: 'routing-key' });
+    // correlationMetadata should only be in its own field
+    expect(result.correlationMetadata).toEqual({ secret: 'routing-key' });
     expect(result.prompt).not.toContain('routing-key');
     expect(result.contextMetadata).toBeUndefined();
   });

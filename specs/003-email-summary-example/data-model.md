@@ -11,7 +11,7 @@ The JSON payload published to the RabbitMQ queue. Must conform to the `TaskMessa
 | taskId | string | Yes | Unique identifier for each email task (e.g., `email-1`, `email-2`) |
 | prompt | string | Yes | The full email content formatted as a prompt for the LLM agent |
 | contextMetadata | object | No | Structured email metadata (sender, recipient, subject) for LLM context |
-| stitchingMetadata | object | No | Routing/correlation data; defaults to `{}`. Not exposed to the LLM |
+| correlationMetadata | object | No | Routing/correlation data; defaults to `{}`. Not exposed to the LLM |
 | systemPrompt | string | No | Per-message system prompt override; not used in this example (global prompt used instead) |
 
 ### Sample Email

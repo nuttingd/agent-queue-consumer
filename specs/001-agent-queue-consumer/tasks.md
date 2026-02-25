@@ -31,15 +31,15 @@
 
 **CRITICAL**: No user story work can begin until this phase is complete
 
-- [X] T004 [P] Define core data types in src/types/: QueueMessage (id, body, attributes, receiveCount, handle) in queue-message.ts, TaskMessage (taskId, prompt, contextMetadata?, stitchingMetadata, systemPrompt?) in task-message.ts, TaskResult (taskId, status, result?, reason?) in task-result.ts. Include JSDoc documenting the trust boundary on TaskMessage fields
+- [X] T004 [P] Define core data types in src/types/: QueueMessage (id, body, attributes, receiveCount, handle) in queue-message.ts, TaskMessage (taskId, prompt, contextMetadata?, correlationMetadata, systemPrompt?) in task-message.ts, TaskResult (taskId, status, result?, reason?) in task-result.ts. Include JSDoc documenting the trust boundary on TaskMessage fields
 - [X] T005 [P] Define pluggable interfaces in src/types/: QueueAdapter (receive, acknowledge, reject, extendVisibility, deadLetter, start, stop) in queue-adapter.ts, MessageHandler (parse) in message-handler.ts, ResultHandler (handle) in result-handler.ts, ToolDefinition (name, description, inputSchema, handler) and ToolResult in tool-definition.ts. Follow behavioral contracts in specs/001-agent-queue-consumer/contracts/
 - [X] T006 Define ConsumerConfig type in src/types/consumer-config.ts per data-model.md (queueAdapter, messageHandler?, resultHandler?, tools?, systemPrompt?, model?, concurrency?, maxRetries?, taskTimeout?, heartbeatInterval?, shutdownTimeout?). Create barrel export in src/types/index.ts re-exporting all types. Create main package export in src/index.ts
 - [X] T007 [P] Implement InMemoryQueueAdapter fake in src/testing/fakes/in-memory-queue-adapter.ts. Must satisfy QueueAdapter contract: internal message array, receive returns and tracks visibility, acknowledge removes, reject makes visible, extendVisibility updates timeout, deadLetter moves to separate array, start/stop are no-ops. Include an `enqueue(body)` helper for test setup
-- [X] T008 [P] Implement RecordingResultHandler fake in src/testing/fakes/recording-result-handler.ts. Records all (result, stitchingMetadata) pairs in a public `handled` array for assertion. Satisfies ResultHandler contract
+- [X] T008 [P] Implement RecordingResultHandler fake in src/testing/fakes/recording-result-handler.ts. Records all (result, correlationMetadata) pairs in a public `handled` array for assertion. Satisfies ResultHandler contract
 - [X] T009 [P] Implement StubMessageHandler fake in src/testing/fakes/stub-message-handler.ts. Default behavior: parse JSON body into TaskMessage per DefaultMessageHandler logic. Allow override via constructor for custom parse behavior
-- [X] T010 [P] Implement TestMessageFactory helper in src/testing/helpers/test-message-factory.ts. Factory functions: `createQueueMessage(overrides?)`, `createTaskMessage(overrides?)`, `createTaskResult(overrides?)` with sensible defaults including sample stitching metadata
+- [X] T010 [P] Implement TestMessageFactory helper in src/testing/helpers/test-message-factory.ts. Factory functions: `createQueueMessage(overrides?)`, `createTaskMessage(overrides?)`, `createTaskResult(overrides?)` with sensible defaults including sample correlation metadata
 - [X] T011 [P] Create QueueAdapter contract test suite in src/testing/contract/queue-adapter.contract-tests.ts. Export `describeQueueAdapter({ createInstance, teardown? })` function wrapping a describe block. Test: receive returns empty array when no messages, receive returns messages, acknowledge removes message, acknowledge is idempotent, reject makes message available again, extendVisibility extends timeout, deadLetter moves message, start/stop are safe to call multiple times
-- [X] T012 [P] Create MessageHandler and ResultHandler contract test suites in src/testing/contract/message-handler.contract-tests.ts and result-handler.contract-tests.ts. MessageHandler suite: parse returns valid TaskMessage, parse throws on invalid body, stitchingMetadata defaults to {}. ResultHandler suite: handles completed status, handles failed status, handles concurrent calls. Create testing barrel export in src/testing/index.ts
+- [X] T012 [P] Create MessageHandler and ResultHandler contract test suites in src/testing/contract/message-handler.contract-tests.ts and result-handler.contract-tests.ts. MessageHandler suite: parse returns valid TaskMessage, parse throws on invalid body, correlationMetadata defaults to {}. ResultHandler suite: handles completed status, handles failed status, handles concurrent calls. Create testing barrel export in src/testing/index.ts
 
 **Checkpoint**: All types, interfaces, fakes, and contract test suites ready — user story implementation can begin
 
@@ -49,49 +49,49 @@
 
 **Goal**: End-to-end loop: poll queue → parse message → LLM conversation with built-in tools → mark completed/failed → result handler → acknowledge message
 
-**Independent Test**: Start consumer with InMemoryQueueAdapter containing a task, verify LLM processes it, completion tool is called, result handler receives result + stitching metadata, and message is removed from queue
+**Independent Test**: Start consumer with InMemoryQueueAdapter containing a task, verify LLM processes it, completion tool is called, result handler receives result + correlation metadata, and message is removed from queue
 
 ### Tests for User Story 1
 
 - [X] T013 [P] [US1] Write unit tests for built-in tools in tests/unit/tools/mark-task-completed.test.ts and tests/unit/tools/mark-task-failed.test.ts. Test: tool returns correct ToolResult format, completion tool sets task result with status 'completed' and payload, failure tool sets task result with status 'failed' and reason, both tools signal completion to the consumer via shared mechanism
-- [X] T014 [P] [US1] Write unit tests for DefaultMessageHandler in tests/unit/handlers/default-message-handler.test.ts. Test: parses valid JSON with all fields, parses minimal JSON (taskId + prompt only) with stitchingMetadata defaulting to {}, throws on invalid JSON, throws on missing taskId, throws on missing prompt, does not leak stitchingMetadata into prompt/contextMetadata/systemPrompt
-- [X] T015 [P] [US1] Write unit tests for LoggingResultHandler in tests/unit/handlers/logging-result-handler.test.ts. Test: logs completed result with stitching metadata, logs failed result with stitching metadata, does not throw
+- [X] T014 [P] [US1] Write unit tests for DefaultMessageHandler in tests/unit/handlers/default-message-handler.test.ts. Test: parses valid JSON with all fields, parses minimal JSON (taskId + prompt only) with correlationMetadata defaulting to {}, throws on invalid JSON, throws on missing taskId, throws on missing prompt, does not leak correlationMetadata into prompt/contextMetadata/systemPrompt
+- [X] T015 [P] [US1] Write unit tests for LoggingResultHandler in tests/unit/handlers/logging-result-handler.test.ts. Test: logs completed result with correlation metadata, logs failed result with correlation metadata, does not throw
 - [X] T016 [P] [US1] Write unit test for VisibilityHeartbeat in tests/unit/core/visibility-heartbeat.test.ts. Test: calls extendVisibility at configured interval, stops on dispose, logs but does not throw if extendVisibility fails
-- [X] T017 [US1] Write unit test for TaskProcessor in tests/unit/core/task-processor.test.ts. Test: creates isolated LLM conversation per task, includes built-in tools in MCP server, sends prompt and system prompt to LLM, handles mark_task_completed tool call and returns TaskResult, handles mark_task_failed tool call and returns TaskResult, times out if LLM never calls completion tool, does not include stitchingMetadata in any LLM-visible data
-- [X] T018 [US1] Write unit test for AgentQueueConsumer in tests/unit/core/consumer.test.ts. Test: polls queue adapter on start, delegates to task processor for each message, calls result handler with TaskResult + stitchingMetadata, acknowledges message after successful completion, acknowledges message after explicit failure (no retry), stops polling on stop(), starts and stops heartbeat per message
-- [X] T019 [US1] Write integration test for basic task lifecycle in tests/integration/task-lifecycle.integration.test.ts. Test end-to-end with InMemoryQueueAdapter and RecordingResultHandler: enqueue a message, start consumer, verify result handler received result with correct stitchingMetadata, verify message removed from queue. Test both completed and failed paths
+- [X] T017 [US1] Write unit test for TaskProcessor in tests/unit/core/task-processor.test.ts. Test: creates isolated LLM conversation per task, includes built-in tools in MCP server, sends prompt and system prompt to LLM, handles mark_task_completed tool call and returns TaskResult, handles mark_task_failed tool call and returns TaskResult, times out if LLM never calls completion tool, does not include correlationMetadata in any LLM-visible data
+- [X] T018 [US1] Write unit test for AgentQueueConsumer in tests/unit/core/consumer.test.ts. Test: polls queue adapter on start, delegates to task processor for each message, calls result handler with TaskResult + correlationMetadata, acknowledges message after successful completion, acknowledges message after explicit failure (no retry), stops polling on stop(), starts and stops heartbeat per message
+- [X] T019 [US1] Write integration test for basic task lifecycle in tests/integration/task-lifecycle.integration.test.ts. Test end-to-end with InMemoryQueueAdapter and RecordingResultHandler: enqueue a message, start consumer, verify result handler received result with correct correlationMetadata, verify message removed from queue. Test both completed and failed paths
 
 ### Implementation for User Story 1
 
 - [X] T020 [P] [US1] Implement mark_task_completed tool in src/tools/mark-task-completed.ts. Define MCP tool using Agent SDK `tool()` helper with Zod schema accepting a `result` field (any JSON). On invocation: create TaskResult with status 'completed', signal completion via callback/promise provided during construction
 - [X] T021 [P] [US1] Implement mark_task_failed tool in src/tools/mark-task-failed.ts. Define MCP tool using Agent SDK `tool()` helper with Zod schema accepting a `reason` string. On invocation: create TaskResult with status 'failed', signal completion via callback/promise
-- [X] T022 [P] [US1] Implement DefaultMessageHandler in src/handlers/default-message-handler.ts. Parse JSON body, extract taskId, prompt, contextMetadata?, stitchingMetadata (default {}), systemPrompt?. Validate required fields. Throw descriptive error with message ID on invalid input
-- [X] T023 [P] [US1] Implement LoggingResultHandler in src/handlers/logging-result-handler.ts. Log TaskResult and stitchingMetadata at info level using console.log (or configurable logger). Handle both completed and failed statuses
+- [X] T022 [P] [US1] Implement DefaultMessageHandler in src/handlers/default-message-handler.ts. Parse JSON body, extract taskId, prompt, contextMetadata?, correlationMetadata (default {}), systemPrompt?. Validate required fields. Throw descriptive error with message ID on invalid input
+- [X] T023 [P] [US1] Implement LoggingResultHandler in src/handlers/logging-result-handler.ts. Log TaskResult and correlationMetadata at info level using console.log (or configurable logger). Handle both completed and failed statuses
 - [X] T024 [US1] Implement VisibilityHeartbeat in src/core/visibility-heartbeat.ts. Accept QueueAdapter, QueueMessage, and interval. Start periodic timer calling adapter.extendVisibility(). Provide stop() method. Catch and log extendVisibility errors without throwing. Clean up timer on stop
 - [X] T025 [US1] Implement TaskProcessor in src/core/task-processor.ts. Accept TaskMessage (LLM-visible fields only), ConsumerConfig, and custom tools. Create MCP server with built-in tools (mark_task_completed, mark_task_failed) plus custom tools. Call Agent SDK `query()` with prompt, system prompt, model, and MCP server. Iterate async generator until completion signal or timeout. Return TaskResult. Enforce task isolation: no state shared between invocations
-- [X] T026 [US1] Implement AgentQueueConsumer in src/core/consumer.ts. Constructor accepts ConsumerConfig, applies defaults (concurrency=1, maxRetries=3, etc.). start(): begin polling loop — receive(1) from adapter, parse via messageHandler, start heartbeat, delegate to TaskProcessor, invoke resultHandler with result + stitchingMetadata, acknowledge message, loop. stop(): set shutdown flag, wait for in-progress task. Handle mark_task_failed: invoke result handler then acknowledge (no retry). Update src/index.ts to export AgentQueueConsumer and all public types
+- [X] T026 [US1] Implement AgentQueueConsumer in src/core/consumer.ts. Constructor accepts ConsumerConfig, applies defaults (concurrency=1, maxRetries=3, etc.). start(): begin polling loop — receive(1) from adapter, parse via messageHandler, start heartbeat, delegate to TaskProcessor, invoke resultHandler with result + correlationMetadata, acknowledge message, loop. stop(): set shutdown flag, wait for in-progress task. Handle mark_task_failed: invoke result handler then acknowledge (no retry). Update src/index.ts to export AgentQueueConsumer and all public types
 
 **Checkpoint**: US1 complete — basic end-to-end queue consumption working. Consumer can poll, process via LLM, handle completion/failure, and acknowledge messages
 
 ---
 
-## Phase 4: User Story 2 — Task Result Reporting with Stitching Metadata (Priority: P2)
+## Phase 4: User Story 2 — Task Result Reporting with Correlation Metadata (Priority: P2)
 
-**Goal**: Pluggable result handler with built-in response-queue handler. Stitching metadata strictly isolated from LLM context
+**Goal**: Pluggable result handler with built-in response-queue handler. Correlation Metadata strictly isolated from LLM context
 
-**Independent Test**: Send a message with stitching metadata, verify the LLM never sees it, verify result handler receives it paired with the task result
+**Independent Test**: Send a message with correlation metadata, verify the LLM never sees it, verify result handler receives it paired with the task result
 
 ### Tests for User Story 2
 
-- [X] T027 [P] [US2] Write unit test for ResponseQueueResultHandler in tests/unit/handlers/response-queue-result-handler.test.ts. Test: publishes JSON message containing TaskResult + stitchingMetadata to output queue adapter, handles both completed and failed results, does not throw on transient queue errors
-- [X] T028 [US2] Write integration test for stitching metadata isolation in tests/integration/stitching-metadata-isolation.integration.test.ts. Test: send message with stitchingMetadata containing correlationId and callbackUrl, intercept/record all data passed to LLM (prompt, tool inputs, tool outputs, system instructions), assert stitchingMetadata fields are absent from all LLM-visible data, assert result handler received the stitchingMetadata intact
+- [X] T027 [P] [US2] Write unit test for ResponseQueueResultHandler in tests/unit/handlers/response-queue-result-handler.test.ts. Test: publishes JSON message containing TaskResult + correlationMetadata to output queue adapter, handles both completed and failed results, does not throw on transient queue errors
+- [X] T028 [US2] Write integration test for correlation metadata isolation in tests/integration/correlation-metadata-isolation.integration.test.ts. Test: send message with correlationMetadata containing correlationId and callbackUrl, intercept/record all data passed to LLM (prompt, tool inputs, tool outputs, system instructions), assert correlationMetadata fields are absent from all LLM-visible data, assert result handler received the correlationMetadata intact
 
 ### Implementation for User Story 2
 
-- [X] T029 [US2] Implement ResponseQueueResultHandler in src/handlers/response-queue-result-handler.ts. Accept a QueueAdapter for the output queue in constructor. On handle(): serialize { result, stitchingMetadata } as JSON and send to output queue via adapter. Catch and log transient errors without throwing. Export from src/index.ts
+- [X] T029 [US2] Implement ResponseQueueResultHandler in src/handlers/response-queue-result-handler.ts. Accept a QueueAdapter for the output queue in constructor. On handle(): serialize { result, correlationMetadata } as JSON and send to output queue via adapter. Catch and log transient errors without throwing. Export from src/index.ts
 - [X] T030 [US2] Run contract test suite against ResponseQueueResultHandler in tests/contract/response-queue-result-handler.contract.test.ts. Import describeResultHandler from src/testing/ and run against ResponseQueueResultHandler with InMemoryQueueAdapter as the output queue
 
-**Checkpoint**: US2 complete — result handlers are pluggable, response-queue handler works, stitching metadata provably isolated from LLM
+**Checkpoint**: US2 complete — result handlers are pluggable, response-queue handler works, correlation metadata provably isolated from LLM
 
 ---
 
@@ -140,12 +140,12 @@
 
 ### Tests for User Story 5
 
-- [X] T036 [P] [US5] Write unit test for retry and timeout logic in tests/unit/core/consumer.test.ts (extend existing file). Test: retry on LLM error up to maxRetries, dead-letter after maxRetries exhausted, dead-letter includes failure reason, timeout triggers failure, result handler receives failure result + stitchingMetadata on dead-letter, invalid/empty prompt dead-lettered without retry
-- [X] T037 [US5] Write integration test for error handling in tests/integration/error-handling.integration.test.ts. Test end-to-end: message that triggers LLM timeout retries and eventually dead-letters, verify dead-letter queue contains message, verify result handler received failure with stitchingMetadata preserved
+- [X] T036 [P] [US5] Write unit test for retry and timeout logic in tests/unit/core/consumer.test.ts (extend existing file). Test: retry on LLM error up to maxRetries, dead-letter after maxRetries exhausted, dead-letter includes failure reason, timeout triggers failure, result handler receives failure result + correlationMetadata on dead-letter, invalid/empty prompt dead-lettered without retry
+- [X] T037 [US5] Write integration test for error handling in tests/integration/error-handling.integration.test.ts. Test end-to-end: message that triggers LLM timeout retries and eventually dead-letters, verify dead-letter queue contains message, verify result handler received failure with correlationMetadata preserved
 
 ### Implementation for User Story 5
 
-- [X] T038 [US5] Add retry logic to AgentQueueConsumer in src/core/consumer.ts. On task processor error or timeout: check message.receiveCount against maxRetries. If retries remaining: call adapter.reject(message) to make message visible for reprocessing. If retries exhausted: call adapter.deadLetter(message, reason), invoke resultHandler with failure status + stitchingMetadata. Add task timeout enforcement: wrap TaskProcessor call with configurable timeout, abort LLM conversation on expiry
+- [X] T038 [US5] Add retry logic to AgentQueueConsumer in src/core/consumer.ts. On task processor error or timeout: check message.receiveCount against maxRetries. If retries remaining: call adapter.reject(message) to make message visible for reprocessing. If retries exhausted: call adapter.deadLetter(message, reason), invoke resultHandler with failure status + correlationMetadata. Add task timeout enforcement: wrap TaskProcessor call with configurable timeout, abort LLM conversation on expiry
 - [X] T039 [US5] Handle invalid messages in src/core/consumer.ts. If messageHandler.parse() throws: log the error, call adapter.deadLetter(message, parseError.message) immediately without retry (invalid messages are permanently bad)
 
 **Checkpoint**: US5 complete — retry, timeout, and dead-letter logic working. Failed tasks properly reported to result handler
@@ -264,7 +264,7 @@ Task: "Implement VisibilityHeartbeat" (T024) → "Implement TaskProcessor" (T025
 
 1. Setup + Foundational → Foundation ready
 2. Add US1 → Test independently → **MVP!** (basic queue consumption)
-3. Add US2 → Test independently → Result reporting + stitching metadata
+3. Add US2 → Test independently → Result reporting + correlation metadata
 4. Add US3 → Test independently → Custom tools
 5. Add US4 → Test independently → Custom message handlers
 6. Add US5 → Test independently → Error handling + retries

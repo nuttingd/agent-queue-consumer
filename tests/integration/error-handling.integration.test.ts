@@ -46,7 +46,7 @@ describe('Error Handling Integration', () => {
       JSON.stringify({
         taskId: 'retry-task',
         prompt: 'Will fail',
-        stitchingMetadata: { correlationId: 'corr-retry' },
+        correlationMetadata: { correlationId: 'corr-retry' },
       }),
     );
 
@@ -74,10 +74,10 @@ describe('Error Handling Integration', () => {
     expect(adapter.deadLettered).toHaveLength(1);
     expect(adapter.deadLettered[0].reason).toContain('LLM crash');
 
-    // Result handler should be notified of the failure with stitching metadata
+    // Result handler should be notified of the failure with correlation metadata
     expect(resultHandler.handled).toHaveLength(1);
     expect(resultHandler.handled[0].result.status).toBe('failed');
-    expect(resultHandler.handled[0].stitchingMetadata).toEqual({
+    expect(resultHandler.handled[0].correlationMetadata).toEqual({
       correlationId: 'corr-retry',
     });
 
@@ -107,8 +107,8 @@ describe('Error Handling Integration', () => {
     expect(resultHandler.handled).toHaveLength(0);
   });
 
-  it('notifies result handler with stitchingMetadata on retry exhaustion', async () => {
-    const stitchingMetadata = {
+  it('notifies result handler with correlationMetadata on retry exhaustion', async () => {
+    const correlationMetadata = {
       correlationId: 'corr-exhaust',
       callbackUrl: 'https://api.example.com/webhook',
       routingKey: 'priority-1',
@@ -118,7 +118,7 @@ describe('Error Handling Integration', () => {
       JSON.stringify({
         taskId: 'exhaust-task',
         prompt: 'Will exhaust retries',
-        stitchingMetadata,
+        correlationMetadata,
       }),
     );
 
@@ -142,9 +142,9 @@ describe('Error Handling Integration', () => {
     consoleSpy.mockRestore();
     consoleErrSpy.mockRestore();
 
-    // Result handler should be notified with full stitching metadata
+    // Result handler should be notified with full correlation metadata
     expect(resultHandler.handled).toHaveLength(1);
     expect(resultHandler.handled[0].result.status).toBe('failed');
-    expect(resultHandler.handled[0].stitchingMetadata).toEqual(stitchingMetadata);
+    expect(resultHandler.handled[0].correlationMetadata).toEqual(correlationMetadata);
   }, 10000);
 });

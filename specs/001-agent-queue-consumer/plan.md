@@ -5,7 +5,7 @@
 
 ## Summary
 
-Build a generic, pluggable agent queue consumer package in TypeScript. The consumer polls messages from a queue (via an adapter interface), processes each as an isolated LLM task using the Claude Agent SDK, and delivers results through a pluggable result handler with stitching metadata separation (LLM never sees routing data). Ships with built-in "mark task completed" / "mark task failed" tools, a default message handler, a response-queue result handler, an SQS adapter, and a comprehensive test suite (unit + integration + contract).
+Build a generic, pluggable agent queue consumer package in TypeScript. The consumer polls messages from a queue (via an adapter interface), processes each as an isolated LLM task using the Claude Agent SDK, and delivers results through a pluggable result handler with correlation metadata separation (LLM never sees routing data). Ships with built-in "mark task completed" / "mark task failed" tools, a default message handler, a response-queue result handler, an SQS adapter, and a comprehensive test suite (unit + integration + contract).
 
 ## Technical Context
 
@@ -16,7 +16,7 @@ Build a generic, pluggable agent queue consumer package in TypeScript. The consu
 **Target Platform**: Node.js 18+ (Linux/macOS server, container)
 **Project Type**: Library/package (npm-publishable, used as a base for task-specific consumers)
 **Performance Goals**: Near-linear throughput scaling with concurrency (5x concurrency ≈ 5x throughput)
-**Constraints**: Per-task isolation (no LLM context leakage), stitching metadata never exposed to LLM
+**Constraints**: Per-task isolation (no LLM context leakage), correlation metadata never exposed to LLM
 **Scale/Scope**: Single package, ~15–20 source files, ~30 test files
 
 ## Constitution Check
@@ -107,7 +107,7 @@ tests/
 │   ├── task-lifecycle.integration.test.ts
 │   ├── concurrency.integration.test.ts
 │   ├── error-handling.integration.test.ts
-│   └── stitching-metadata-isolation.integration.test.ts
+│   └── correlation-metadata-isolation.integration.test.ts
 └── contract/
     ├── in-memory-queue-adapter.contract.test.ts
     ├── default-message-handler.contract.test.ts

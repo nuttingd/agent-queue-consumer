@@ -66,7 +66,7 @@ describe('Custom tool error handling in TaskProcessor', () => {
     });
 
     const result = await processTask(
-      { taskId: 'task-1', prompt: 'test', stitchingMetadata: {} },
+      { taskId: 'task-1', prompt: 'test', correlationMetadata: {} },
       { customTools: [failingTool] },
     );
 
@@ -107,7 +107,7 @@ describe('Custom tool error handling in TaskProcessor', () => {
     });
 
     const result = await processTask(
-      { taskId: 'task-1', prompt: 'test', stitchingMetadata: {} },
+      { taskId: 'task-1', prompt: 'test', correlationMetadata: {} },
       { customTools: [goodTool] },
     );
 
@@ -147,7 +147,7 @@ describe('Custom tool error handling in TaskProcessor', () => {
     });
 
     const result = await processTask(
-      { taskId: 'task-1', prompt: 'test', stitchingMetadata: {} },
+      { taskId: 'task-1', prompt: 'test', correlationMetadata: {} },
       { customTools: [stringThrowTool] },
     );
 

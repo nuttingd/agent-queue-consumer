@@ -25,15 +25,15 @@ export function describeMessageHandler(options: MessageHandlerContractOptions): 
       expect(taskMessage.prompt.length).toBeGreaterThan(0);
     });
 
-    it('parse returns stitchingMetadata defaulting to an object', async () => {
+    it('parse returns correlationMetadata defaulting to an object', async () => {
       const handler = await options.createInstance();
       const message = options.createValidMessage();
 
       const taskMessage = await handler.parse(message);
 
-      expect(taskMessage.stitchingMetadata).toBeDefined();
-      expect(typeof taskMessage.stitchingMetadata).toBe('object');
-      expect(taskMessage.stitchingMetadata).not.toBeNull();
+      expect(taskMessage.correlationMetadata).toBeDefined();
+      expect(typeof taskMessage.correlationMetadata).toBe('object');
+      expect(taskMessage.correlationMetadata).not.toBeNull();
     });
 
     it('parse throws on invalid body', async () => {

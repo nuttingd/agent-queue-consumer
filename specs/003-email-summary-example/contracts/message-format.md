@@ -10,7 +10,7 @@ The producer publishes JSON messages to the `email-tasks` queue. Each message mu
 {
   "taskId": "email-<sequence>",
   "prompt": "Summarize the following email:\n\nFrom: <sender>\nTo: <recipient>\nSubject: <subject>\n\n<body>",
-  "stitchingMetadata": {}
+  "correlationMetadata": {}
 }
 ```
 
@@ -20,7 +20,7 @@ The producer publishes JSON messages to the `email-tasks` queue. Each message mu
 |-------|------|----------|------------|
 | `taskId` | string | Yes | Non-empty; unique per message (e.g., `email-1`, `email-2`) |
 | `prompt` | string | Yes | Non-empty; contains full email content formatted for the LLM |
-| `stitchingMetadata` | object | Yes | Can be empty `{}`; not exposed to the LLM |
+| `correlationMetadata` | object | Yes | Can be empty `{}`; not exposed to the LLM |
 | `contextMetadata` | object | No | Optional structured data visible to the LLM |
 
 ### RabbitMQ Publish Properties

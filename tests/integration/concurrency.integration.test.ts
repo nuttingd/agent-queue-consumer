@@ -33,7 +33,7 @@ describe('Concurrency Integration', () => {
         JSON.stringify({
           taskId: `task-${i}`,
           prompt: `Do task ${i}`,
-          stitchingMetadata: { correlationId: `corr-${i}` },
+          correlationMetadata: { correlationId: `corr-${i}` },
         }),
       );
     }
@@ -86,7 +86,7 @@ describe('Concurrency Integration', () => {
         JSON.stringify({
           taskId: `task-${i}`,
           prompt: `Do task ${i}`,
-          stitchingMetadata: { correlationId: `corr-${i}` },
+          correlationMetadata: { correlationId: `corr-${i}` },
         }),
       );
     }
@@ -130,7 +130,7 @@ describe('Concurrency Integration', () => {
         JSON.stringify({
           taskId: `task-${i}`,
           prompt: `Do task ${i}`,
-          stitchingMetadata: { correlationId: `corr-${i}` },
+          correlationMetadata: { correlationId: `corr-${i}` },
         }),
       );
     }

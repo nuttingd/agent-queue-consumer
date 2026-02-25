@@ -28,7 +28,7 @@ const consumer = new AgentQueueConsumer({
 consumer.start();
 ```
 
-## With Result Handler and Stitching Metadata
+## With Result Handler and Correlation Metadata
 
 ```typescript
 import { AgentQueueConsumer, ResponseQueueResultHandler } from 'agent-queue-consumer';
@@ -40,7 +40,7 @@ const consumer = new AgentQueueConsumer({
     region: 'us-east-1',
   }),
 
-  // Results published to an output queue with stitching metadata for correlation
+  // Results published to an output queue with correlation metadata for correlation
   resultHandler: new ResponseQueueResultHandler({
     queueAdapter: new SqsQueueAdapter({
       queueUrl: process.env.RESULT_QUEUE_URL!,
@@ -69,7 +69,7 @@ process.on('SIGTERM', () => consumer.stop());
   "contextMetadata": {
     "customerTier": "premium"
   },
-  "stitchingMetadata": {
+  "correlationMetadata": {
     "correlationId": "corr-xyz-789",
     "callbackUrl": "https://api.example.com/tasks/task-abc-123/result",
     "originatingService": "feedback-processor"
@@ -78,7 +78,7 @@ process.on('SIGTERM', () => consumer.stop());
 ```
 
 - `taskId` and `prompt` are required
-- `stitchingMetadata` is never sent to the LLM — used only for result routing
+- `correlationMetadata` is never sent to the LLM — used only for result routing
 - `contextMetadata` is available to the LLM as part of the conversation context
 
 ## Custom Message Handler
@@ -92,7 +92,7 @@ const customHandler: MessageHandler = {
     return {
       taskId: raw.id,
       prompt: `Process this order: ${JSON.stringify(raw.orderDetails)}`,
-      stitchingMetadata: {
+      correlationMetadata: {
         orderId: raw.id,
         callbackQueue: raw.replyTo,
       },

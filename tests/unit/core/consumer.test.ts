@@ -47,7 +47,7 @@ function createMessage(overrides: Partial<QueueMessage> = {}): QueueMessage {
     body: JSON.stringify({
       taskId: 'task-1',
       prompt: 'Do something',
-      stitchingMetadata: { correlationId: 'corr-1' },
+      correlationMetadata: { correlationId: 'corr-1' },
     }),
     attributes: {},
     receiveCount: 1,
@@ -117,7 +117,7 @@ describe('AgentQueueConsumer', () => {
     expect(callArgs.prompt).toBe('Do something');
   });
 
-  it('calls result handler with TaskResult + stitchingMetadata', async () => {
+  it('calls result handler with TaskResult + correlationMetadata', async () => {
     const message = createMessage();
     mockAdapter = createMockAdapter([message]);
     mockProcessTask.mockResolvedValue({
@@ -262,7 +262,7 @@ describe('AgentQueueConsumer', () => {
     consoleSpy.mockRestore();
   });
 
-  it('notifies result handler on dead-letter with stitchingMetadata', async () => {
+  it('notifies result handler on dead-letter with correlationMetadata', async () => {
     const message = createMessage({ receiveCount: 3 });
     mockAdapter = createMockAdapter([message]);
     mockProcessTask.mockRejectedValue(new Error('Persistent failure'));

@@ -139,8 +139,8 @@ export class AgentQueueConsumer {
         agentBackend: this.config.agentBackend,
       });
 
-      // Deliver result with stitching metadata
-      await resultHandler.handle(result, taskMessage.stitchingMetadata);
+      // Deliver result with correlation metadata
+      await resultHandler.handle(result, taskMessage.correlationMetadata);
 
       // Acknowledge message (both completed and explicitly failed tasks)
       await adapter.acknowledge(message);
@@ -170,7 +170,7 @@ export class AgentQueueConsumer {
               status: 'failed',
               reason: `Dead-lettered after ${message.receiveCount} attempts: ${errorMessage}`,
             };
-            await resultHandler.handle(failureResult, taskMessage.stitchingMetadata);
+            await resultHandler.handle(failureResult, taskMessage.correlationMetadata);
           } catch (resultError) {
             console.error('[AgentQueueConsumer] Failed to notify result handler:', resultError);
           }

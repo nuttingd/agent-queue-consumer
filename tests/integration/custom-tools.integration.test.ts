@@ -34,7 +34,7 @@ describe('Custom Tools Integration', () => {
       JSON.stringify({
         taskId: 'task-1',
         prompt: 'Calculate 2+2',
-        stitchingMetadata: {},
+        correlationMetadata: {},
       }),
     );
 
@@ -75,7 +75,7 @@ describe('Custom Tools Integration', () => {
       JSON.stringify({
         taskId: 'task-2',
         prompt: 'Use tools',
-        stitchingMetadata: {},
+        correlationMetadata: {},
       }),
     );
 
@@ -122,7 +122,7 @@ describe('Custom Tools Integration', () => {
       JSON.stringify({
         taskId: 'task-3',
         prompt: 'No tools needed',
-        stitchingMetadata: {},
+        correlationMetadata: {},
       }),
     );
 

@@ -39,7 +39,7 @@ process.on('SIGTERM', () => consumer.stop());
 1. **Poll** — The consumer receives messages from a `QueueAdapter`
 2. **Parse** — A `MessageHandler` extracts `TaskMessage` fields from the raw message
 3. **Process** — Each task runs as an isolated LLM conversation with two built-in tools (`mark_task_completed`, `mark_task_failed`) plus any custom tools you register
-4. **Deliver** — A `ResultHandler` receives the `TaskResult` paired with stitching metadata for downstream routing
+4. **Deliver** — A `ResultHandler` receives the `TaskResult` paired with correlation metadata for downstream routing
 5. **Acknowledge** — Successfully processed messages are removed from the queue; failures retry up to `maxRetries` before dead-lettering
 
 ## Message Format
@@ -51,7 +51,7 @@ The default message handler expects JSON:
   "taskId": "task-abc-123",
   "prompt": "Summarize this customer feedback: ...",
   "contextMetadata": { "customerTier": "premium" },
-  "stitchingMetadata": { "correlationId": "corr-xyz", "callbackUrl": "https://..." },
+  "correlationMetadata": { "correlationId": "corr-xyz", "callbackUrl": "https://..." },
   "systemPrompt": "Optional per-message system prompt override"
 }
 ```
@@ -61,7 +61,7 @@ The default message handler expects JSON:
 | `taskId` | Yes | No | Unique task identifier |
 | `prompt` | Yes | Yes | The task instruction sent to the LLM |
 | `contextMetadata` | No | Yes | Additional context appended to the prompt |
-| `stitchingMetadata` | No | Never | Routing/correlation data for result delivery — never exposed to the LLM |
+| `correlationMetadata` | No | Never | Routing/correlation data for result delivery — never exposed to the LLM |
 | `systemPrompt` | No | Yes | Per-message system prompt override |
 
 ## Agent Backends
@@ -174,11 +174,11 @@ interface MessageHandler {
 
 ### ResultHandler
 
-Receives task results paired with stitching metadata. Ships with `LoggingResultHandler` and `ResponseQueueResultHandler`.
+Receives task results paired with correlation metadata. Ships with `LoggingResultHandler` and `ResponseQueueResultHandler`.
 
 ```typescript
 interface ResultHandler {
-  handle(result: TaskResult, stitchingMetadata: Record<string, unknown>): Promise<void>;
+  handle(result: TaskResult, correlationMetadata: Record<string, unknown>): Promise<void>;
 }
 ```
 

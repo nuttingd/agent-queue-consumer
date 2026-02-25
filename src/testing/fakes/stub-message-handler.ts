@@ -16,7 +16,7 @@ export class StubMessageHandler implements MessageHandler {
       taskId: string;
       prompt: string;
       contextMetadata?: Record<string, unknown>;
-      stitchingMetadata?: Record<string, unknown>;
+      correlationMetadata?: Record<string, unknown>;
       systemPrompt?: string;
     };
 
@@ -24,7 +24,7 @@ export class StubMessageHandler implements MessageHandler {
       taskId: parsed.taskId,
       prompt: parsed.prompt,
       contextMetadata: parsed.contextMetadata,
-      stitchingMetadata: parsed.stitchingMetadata ?? {},
+      correlationMetadata: parsed.correlationMetadata ?? {},
       systemPrompt: parsed.systemPrompt,
     };
   }

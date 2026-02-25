@@ -33,5 +33,5 @@
 ## Notes
 
 - All items pass validation after clarification session (5 questions asked, 5 answered).
-- Clarification session resolved: result reporting with stitching metadata trust boundary, explicit task failure tool, visibility timeout heartbeating, per-task conversation isolation, and testing philosophy (unit + integration + contract).
+- Clarification session resolved: result reporting with correlation metadata trust boundary, explicit task failure tool, visibility timeout heartbeating, per-task conversation isolation, and testing philosophy (unit + integration + contract).
 - Spec is ready for `/speckit.plan`.
