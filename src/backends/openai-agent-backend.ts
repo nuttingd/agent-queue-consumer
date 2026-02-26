@@ -9,6 +9,9 @@ export interface OpenAiBackendConfig {
   model: string;
   baseURL?: string;
   defaultHeaders?: Record<string, string>;
+  /** Extra parameters spread into every chat.completions.create call
+   *  (e.g. { reasoning_effort: 'low', temperature: 0.2 }) */
+  extraCreateParams?: Record<string, unknown>;
 }
 
 interface ChatMessage {
@@ -93,6 +96,7 @@ export class OpenAiAgentBackend implements AgentBackend {
             model,
             messages: messages as any,
             tools: openAiTools as any,
+            ...this.config.extraCreateParams,
           },
           { signal: abortController.signal },
         );
