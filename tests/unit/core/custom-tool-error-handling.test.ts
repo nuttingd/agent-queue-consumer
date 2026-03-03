@@ -2,27 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { z } from 'zod';
 import type { ToolDefinition } from '../../../src/types/index.js';
 
-// Mock the SDK
-vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
-  tool: vi.fn((name: string, description: string, inputSchema: any, handler: any) => ({
-    name,
-    description,
-    inputSchema,
-    handler,
+// Mock the Anthropic SDK
+const mockCreate = vi.fn();
+vi.mock('@anthropic-ai/sdk', () => ({
+  default: vi.fn().mockImplementation(() => ({
+    messages: { create: mockCreate },
   })),
-  createSdkMcpServer: vi.fn((options: any) => ({
-    type: 'sdk',
-    name: options.name,
-    instance: {},
-  })),
-  query: vi.fn(),
 }));
 
-import { query, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { processTask } from '../../../src/core/task-processor.js';
-
-const mockQuery = query as ReturnType<typeof vi.fn>;
-const mockCreateSdkMcpServer = createSdkMcpServer as ReturnType<typeof vi.fn>;
 
 describe('Custom tool error handling in TaskProcessor', () => {
   beforeEach(() => {
@@ -39,31 +27,19 @@ describe('Custom tool error handling in TaskProcessor', () => {
       },
     };
 
-    // Set up mock query that calls the failing tool then completes
-    mockQuery.mockReturnValue({
-      async *[Symbol.asyncIterator]() {
-        const lastCall =
-          mockCreateSdkMcpServer.mock.calls[mockCreateSdkMcpServer.mock.calls.length - 1];
-        const tools = lastCall[0].tools;
-
-        // Call the failing custom tool
-        const failTool = tools.find((t: any) => t.name === 'failing_tool');
-        if (failTool) {
-          const result = await failTool.handler({ input: 'test' }, {});
-          // Verify the error was caught and wrapped
-          expect(result.isError).toBe(true);
-          expect(result.content[0].text).toBe('Tool exploded');
-        }
-
-        // Then call mark_task_completed to end the conversation
-        const completeTool = tools.find((t: any) => t.name === 'mark_task_completed');
-        if (completeTool) {
-          await completeTool.handler({ result: 'recovered' }, {});
-        }
-
-        yield { type: 'assistant', message: {} };
-      },
-    });
+    // Turn 1: call failing_tool — backend catches the error and sends it back
+    // Turn 2: call mark_task_completed to finish
+    mockCreate
+      .mockResolvedValueOnce({
+        content: [
+          { type: 'tool_use', id: 'toolu_1', name: 'failing_tool', input: { input: 'test' } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        content: [
+          { type: 'tool_use', id: 'toolu_2', name: 'mark_task_completed', input: { result: 'recovered' } },
+        ],
+      });
 
     const result = await processTask(
       { taskId: 'task-1', prompt: 'test', correlationMetadata: {} },
@@ -72,6 +48,13 @@ describe('Custom tool error handling in TaskProcessor', () => {
 
     expect(result.status).toBe('completed');
     expect(result.result).toBe('recovered');
+
+    // Verify the error was sent back to the LLM as a tool_result
+    const secondCall = mockCreate.mock.calls[1][0];
+    const toolResultMsg = secondCall.messages.find(
+      (m: any) => m.role === 'user' && Array.isArray(m.content) && m.content.some((c: any) => c.is_error),
+    );
+    expect(toolResultMsg).toBeDefined();
   });
 
   it('passes successful custom tool results through', async () => {
@@ -84,27 +67,17 @@ describe('Custom tool error handling in TaskProcessor', () => {
       }),
     };
 
-    mockQuery.mockReturnValue({
-      async *[Symbol.asyncIterator]() {
-        const lastCall =
-          mockCreateSdkMcpServer.mock.calls[mockCreateSdkMcpServer.mock.calls.length - 1];
-        const tools = lastCall[0].tools;
-
-        const foundTool = tools.find((t: any) => t.name === 'good_tool');
-        if (foundTool) {
-          const result = await foundTool.handler({ input: 'hello' }, {});
-          expect(result.isError).toBeUndefined();
-          expect(result.content[0].text).toBe('Result: hello');
-        }
-
-        const completeTool = tools.find((t: any) => t.name === 'mark_task_completed');
-        if (completeTool) {
-          await completeTool.handler({ result: 'done' }, {});
-        }
-
-        yield { type: 'assistant', message: {} };
-      },
-    });
+    mockCreate
+      .mockResolvedValueOnce({
+        content: [
+          { type: 'tool_use', id: 'toolu_1', name: 'good_tool', input: { input: 'hello' } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        content: [
+          { type: 'tool_use', id: 'toolu_2', name: 'mark_task_completed', input: { result: 'done' } },
+        ],
+      });
 
     const result = await processTask(
       { taskId: 'task-1', prompt: 'test', correlationMetadata: {} },
@@ -124,27 +97,17 @@ describe('Custom tool error handling in TaskProcessor', () => {
       },
     };
 
-    mockQuery.mockReturnValue({
-      async *[Symbol.asyncIterator]() {
-        const lastCall =
-          mockCreateSdkMcpServer.mock.calls[mockCreateSdkMcpServer.mock.calls.length - 1];
-        const tools = lastCall[0].tools;
-
-        const foundTool = tools.find((t: any) => t.name === 'string_throw_tool');
-        if (foundTool) {
-          const result = await foundTool.handler({ input: 'test' }, {});
-          expect(result.isError).toBe(true);
-          expect(result.content[0].text).toBe('raw string error');
-        }
-
-        const completeTool = tools.find((t: any) => t.name === 'mark_task_completed');
-        if (completeTool) {
-          await completeTool.handler({ result: 'recovered' }, {});
-        }
-
-        yield { type: 'assistant', message: {} };
-      },
-    });
+    mockCreate
+      .mockResolvedValueOnce({
+        content: [
+          { type: 'tool_use', id: 'toolu_1', name: 'string_throw_tool', input: { input: 'test' } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        content: [
+          { type: 'tool_use', id: 'toolu_2', name: 'mark_task_completed', input: { result: 'recovered' } },
+        ],
+      });
 
     const result = await processTask(
       { taskId: 'task-1', prompt: 'test', correlationMetadata: {} },
@@ -152,5 +115,14 @@ describe('Custom tool error handling in TaskProcessor', () => {
     );
 
     expect(result.status).toBe('completed');
+
+    // Verify the string error was sent back
+    const secondCall = mockCreate.mock.calls[1][0];
+    const toolResultMsg = secondCall.messages.find(
+      (m: any) => m.role === 'user' && Array.isArray(m.content) && m.content.some((c: any) => c.is_error),
+    );
+    expect(toolResultMsg).toBeDefined();
+    const errorResult = toolResultMsg.content.find((c: any) => c.is_error);
+    expect(errorResult.content).toContain('raw string error');
   });
 });

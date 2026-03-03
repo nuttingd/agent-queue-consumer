@@ -11,4 +11,4 @@ export { ConcurrencyManager } from './core/concurrency-manager.js';
 export { createMarkTaskCompletedTool } from './tools/mark-task-completed.js';
 export { createMarkTaskFailedTool } from './tools/mark-task-failed.js';
 export { ClaudeAgentBackend, OpenAiAgentBackend } from './backends/index.js';
-export type { OpenAiBackendConfig } from './backends/index.js';
+export type { ClaudeBackendConfig, OpenAiBackendConfig } from './backends/index.js';
