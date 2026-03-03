@@ -237,63 +237,42 @@ export function describeAgentBackend(config: BackendTestConfig) {
 
 // ===== Claude Backend Contract Tests =====
 
-// Mock the Claude SDK
-const mockQuery = vi.fn();
-const mockCreateSdkMcpServer = vi.fn().mockImplementation((opts: any) => ({
-  type: 'sdk',
-  name: opts.name,
-  instance: {},
-}));
-
-vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
-  tool: vi.fn((name: string, description: string, inputSchema: any, handler: any) => ({
-    name,
-    description,
-    inputSchema,
-    handler,
+const mockClaudeCreate = vi.fn();
+vi.mock('@anthropic-ai/sdk', () => ({
+  default: vi.fn().mockImplementation(() => ({
+    messages: { create: mockClaudeCreate },
   })),
-  createSdkMcpServer: (...args: any[]) => mockCreateSdkMcpServer(...args),
-  query: (...args: any[]) => mockQuery(...args),
 }));
 
 import { ClaudeAgentBackend } from '../../src/backends/claude-agent-backend.js';
 
-function createClaudeToolCallingQuery(toolCalls: Array<{ name: string; args: any }>) {
-  return {
-    async *[Symbol.asyncIterator]() {
-      const lastCall =
-        mockCreateSdkMcpServer.mock.calls[mockCreateSdkMcpServer.mock.calls.length - 1];
-      const tools = lastCall[0].tools;
-      for (const tc of toolCalls) {
-        const targetTool = tools.find((t: any) => t.name === tc.name);
-        if (targetTool) {
-          await targetTool.handler(tc.args, {});
-        }
-      }
-      yield { type: 'assistant', message: {} };
-    },
-  };
-}
+let claudeCallCount = 0;
 
 describeAgentBackend({
   name: 'ClaudeAgentBackend',
-  createBackend: () => new ClaudeAgentBackend(),
+  createBackend: () => {
+    claudeCallCount = 0;
+    return new ClaudeAgentBackend();
+  },
   mockLlmResponses: (turns) => {
-    // Claude SDK query() is a single async generator call, not turn-by-turn.
-    // We simulate multi-turn by calling all tool handlers in sequence within a single generator.
-    const allToolCalls = turns.filter((t) => t !== null).flat() as Array<{
-      name: string;
-      args: any;
-    }>;
+    claudeCallCount = 0;
+    mockClaudeCreate.mockReset();
 
-    if (allToolCalls.length === 0) {
-      // No tool calls — just yield and end
-      async function* emptyGen() {
-        yield { type: 'result', subtype: 'success' };
+    for (const turn of turns) {
+      if (turn === null) {
+        mockClaudeCreate.mockResolvedValueOnce({
+          content: [{ type: 'text', text: 'Text response' }],
+        });
+      } else {
+        mockClaudeCreate.mockResolvedValueOnce({
+          content: turn.map((tc) => ({
+            type: 'tool_use',
+            id: `toolu_${claudeCallCount++}`,
+            name: tc.name,
+            input: tc.args,
+          })),
+        });
       }
-      mockQuery.mockReturnValue(emptyGen());
-    } else {
-      mockQuery.mockReturnValue(createClaudeToolCallingQuery(allToolCalls));
     }
   },
 });

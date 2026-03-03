@@ -137,6 +137,7 @@ export class AgentQueueConsumer {
         taskTimeout: this.config.taskTimeout,
         customTools: this.config.tools,
         agentBackend: this.config.agentBackend,
+        resultValidator: this.config.resultValidator,
       });
 
       // Deliver result with correlation metadata

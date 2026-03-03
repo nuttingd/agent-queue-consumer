@@ -1,29 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { AgentBackend, BackendProcessOptions, TaskMessage, TaskResult, ToolDefinition } from '../../src/types/index.js';
 
-// Mock the Claude SDK to avoid needing a real Claude Code installation
-vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
-  tool: vi.fn((name: string, description: string, inputSchema: any, handler: any) => ({
-    name,
-    description,
-    inputSchema,
-    handler,
+// Mock the Anthropic SDK (used by default ClaudeAgentBackend)
+const sharedMockClaudeCreate = vi.fn();
+vi.mock('@anthropic-ai/sdk', () => ({
+  default: vi.fn().mockImplementation(() => ({
+    messages: { create: sharedMockClaudeCreate },
   })),
-  createSdkMcpServer: vi.fn((options: any) => ({
-    type: 'sdk',
-    name: options.name,
-    instance: {},
-  })),
-  query: vi.fn(),
 }));
 
 // Mock the openai module — all instances share the same create mock
-const sharedMockCreate = vi.fn();
+const sharedMockOpenAiCreate = vi.fn();
 vi.mock('openai', () => ({
   default: vi.fn().mockImplementation(() => ({
     chat: {
       completions: {
-        create: sharedMockCreate,
+        create: sharedMockOpenAiCreate,
       },
     },
   })),
@@ -37,23 +29,16 @@ describe('Backend Selection', () => {
   });
 
   it('defaults to ClaudeAgentBackend when no agentBackend is specified', async () => {
-    // The Claude SDK query is mocked, so we verify it gets called
-    const { query, createSdkMcpServer } = await import('@anthropic-ai/claude-agent-sdk');
-    const mockQuery = query as ReturnType<typeof vi.fn>;
-    const mockCreateSdkMcpServer = createSdkMcpServer as ReturnType<typeof vi.fn>;
-
     // Simulate Claude calling mark_task_completed
-    mockQuery.mockReturnValue({
-      async *[Symbol.asyncIterator]() {
-        const lastCall =
-          mockCreateSdkMcpServer.mock.calls[mockCreateSdkMcpServer.mock.calls.length - 1];
-        const tools = lastCall[0].tools;
-        const completedTool = tools.find((t: any) => t.name === 'mark_task_completed');
-        if (completedTool) {
-          await completedTool.handler({ result: 'claude-result' }, {});
-        }
-        yield { type: 'assistant', message: {} };
-      },
+    sharedMockClaudeCreate.mockResolvedValueOnce({
+      content: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'mark_task_completed',
+          input: { result: 'claude-result' },
+        },
+      ],
     });
 
     const result = await processTask(
@@ -70,14 +55,14 @@ describe('Backend Selection', () => {
 
     expect(result.status).toBe('completed');
     expect(result.result).toBe('claude-result');
-    expect(mockQuery).toHaveBeenCalledOnce();
+    expect(sharedMockClaudeCreate).toHaveBeenCalledOnce();
   });
 
   it('uses OpenAiAgentBackend when specified', async () => {
     const { OpenAiAgentBackend } = await import('../../src/backends/openai-agent-backend.js');
 
     // Simulate OpenAI calling mark_task_completed
-    sharedMockCreate.mockResolvedValueOnce({
+    sharedMockOpenAiCreate.mockResolvedValueOnce({
       choices: [
         {
           message: {

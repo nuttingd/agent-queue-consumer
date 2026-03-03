@@ -1,101 +1,170 @@
-import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
+import { z } from 'zod';
 import type { AgentBackend, BackendProcessOptions } from '../types/agent-backend.js';
 import type { TaskMessage } from '../types/task-message.js';
 import type { TaskResult } from '../types/task-result.js';
 import type { ToolDefinition } from '../types/tool-definition.js';
 
-function toSdkTool(def: ToolDefinition) {
-  return tool(def.name, def.description, def.inputSchema, async (args) => {
-    try {
-      const result = await def.handler(args);
-      return { content: result.content, isError: result.isError };
-    } catch (error) {
-      return {
-        content: [
-          { type: 'text' as const, text: String(error instanceof Error ? error.message : error) },
-        ],
-        isError: true,
-      };
-    }
-  });
+export interface ClaudeBackendConfig {
+  apiKey?: string;
+  model: string;
+  baseURL?: string;
+  defaultHeaders?: Record<string, string>;
+  /** Extra parameters spread into every messages.create call
+   *  (e.g. { temperature: 0.2 }) */
+  extraCreateParams?: Record<string, unknown>;
 }
 
 export class ClaudeAgentBackend implements AgentBackend {
+  private readonly config: ClaudeBackendConfig;
+
+  constructor(config?: ClaudeBackendConfig) {
+    this.config = config ?? { model: 'claude-sonnet-4-20250514' };
+  }
+
   async processTask(
     task: TaskMessage,
     tools: ToolDefinition[],
     options: BackendProcessOptions,
   ): Promise<TaskResult> {
-    let taskResult: TaskResult | undefined;
-    const abortController = new AbortController();
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
 
-    // Wire external abort signal
+    const client = new Anthropic({
+      apiKey: this.config.apiKey,
+      ...(this.config.baseURL && { baseURL: this.config.baseURL }),
+      ...(this.config.defaultHeaders && { defaultHeaders: this.config.defaultHeaders }),
+    });
+
+    const model = options.model ?? this.config.model;
+    const maxTurns = options.maxTurns ?? 50;
+
+    // Set up abort/timeout
+    const abortController = new AbortController();
     if (options.abortSignal) {
       options.abortSignal.addEventListener('abort', () => abortController.abort());
     }
 
-    // Wrap tools to detect when completion tools are called
-    const wrappedTools: ToolDefinition[] = tools.map((t) => ({
-      ...t,
-      handler: async (input: any) => {
-        const result = await t.handler(input);
-        if (t.name === 'mark_task_completed') {
-          taskResult = { taskId: task.taskId, status: 'completed', result: input.result };
-        } else if (t.name === 'mark_task_failed') {
-          taskResult = { taskId: task.taskId, status: 'failed', reason: input.reason };
-        }
-        return result;
-      },
-    }));
-    const sdkTools = wrappedTools.map(toSdkTool);
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    if (options.taskTimeout) {
+      timeoutHandle = setTimeout(() => abortController.abort(), options.taskTimeout);
+    }
 
-    const mcpServer = createSdkMcpServer({
-      name: '_builtin',
-      tools: sdkTools,
-    });
-
-    // Build prompt — include contextMetadata if present, NEVER include correlationMetadata
+    // Build prompt
     let prompt = task.prompt;
     if (task.contextMetadata && Object.keys(task.contextMetadata).length > 0) {
       prompt += `\n\nContext:\n${JSON.stringify(task.contextMetadata, null, 2)}`;
     }
 
-    // Set up timeout
-    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-    if (options.taskTimeout) {
-      timeoutHandle = setTimeout(() => {
-        abortController.abort();
-      }, options.taskTimeout);
-    }
+    // Convert tools to Anthropic format
+    const anthropicTools = tools.map((t) => ({
+      name: t.name,
+      description: t.description,
+      input_schema: z.toJSONSchema(z.object(t.inputSchema)) as Record<string, unknown>,
+    }));
+
+    // Tool map for quick lookup
+    const toolMap = new Map(tools.map((t) => [t.name, t]));
+
+    // Build messages
+    const messages: Array<{ role: 'user' | 'assistant'; content: any }> = [
+      { role: 'user', content: prompt },
+    ];
+
+    const systemPrompt = task.systemPrompt ?? options.systemPrompt;
+
+    let taskResult: TaskResult | undefined;
 
     try {
-      const q = query({
-        prompt,
-        options: {
-          abortController,
-          mcpServers: { _builtin: mcpServer },
-          systemPrompt: task.systemPrompt ?? options.systemPrompt,
-          model: options.model,
-          tools: [],
-          permissionMode: 'bypassPermissions',
-          allowDangerouslySkipPermissions: true,
-          persistSession: false,
-          maxTurns: options.maxTurns ?? 50,
-        },
-      });
+      for (let turn = 0; turn < maxTurns; turn++) {
+        const response = await client.messages.create(
+          {
+            model,
+            max_tokens: 4096,
+            system: systemPrompt || undefined,
+            messages,
+            tools: anthropicTools as any,
+            ...this.config.extraCreateParams,
+          },
+          { signal: abortController.signal },
+        );
 
-      for await (const _ of q) {
-        if (taskResult) {
+        // Add assistant response to history
+        messages.push({ role: 'assistant', content: response.content });
+
+        // Check if the response has tool use blocks
+        const toolUseBlocks = response.content.filter(
+          (block: any) => block.type === 'tool_use',
+        );
+
+        if (toolUseBlocks.length === 0) {
+          // No tool calls — LLM ended without calling a completion tool
           break;
         }
+
+        // Execute all tool calls and collect results
+        const toolResults: any[] = [];
+
+        for (const toolUse of toolUseBlocks) {
+          const toolName = (toolUse as any).name as string;
+          const toolId = (toolUse as any).id as string;
+          const toolInput = (toolUse as any).input;
+          const toolDef = toolMap.get(toolName);
+
+          if (!toolDef) {
+            toolResults.push({
+              type: 'tool_result',
+              tool_use_id: toolId,
+              content: `Error: Unknown tool "${toolName}". Available tools: ${tools.map((t) => t.name).join(', ')}`,
+              is_error: true,
+            });
+            continue;
+          }
+
+          try {
+            const result = await toolDef.handler(toolInput);
+
+            // Detect completion tool calls
+            if (toolName === 'mark_task_completed') {
+              taskResult = {
+                taskId: task.taskId,
+                status: 'completed',
+                result: toolInput.result,
+              };
+            } else if (toolName === 'mark_task_failed') {
+              taskResult = {
+                taskId: task.taskId,
+                status: 'failed',
+                reason: toolInput.reason,
+              };
+            }
+
+            toolResults.push({
+              type: 'tool_result',
+              tool_use_id: toolId,
+              content: result.content.map((c) => c.text).join('\n'),
+            });
+          } catch (error) {
+            toolResults.push({
+              type: 'tool_result',
+              tool_use_id: toolId,
+              content: `Error: ${error instanceof Error ? error.message : String(error)}`,
+              is_error: true,
+            });
+          }
+        }
+
+        // If a completion tool was called successfully, we're done
+        if (taskResult) {
+          return taskResult;
+        }
+
+        // Add tool results as user message
+        messages.push({ role: 'user', content: toolResults });
       }
     } catch (error) {
-      // If we got a result before the error (e.g., abort after completion), use it
       if (taskResult) {
         return taskResult;
       }
 
-      // Timeout case
       if (abortController.signal.aborted) {
         return {
           taskId: task.taskId,
@@ -111,14 +180,11 @@ export class ClaudeAgentBackend implements AgentBackend {
       }
     }
 
-    if (!taskResult) {
-      return {
-        taskId: task.taskId,
-        status: 'failed',
-        reason: 'LLM conversation ended without calling a completion tool',
-      };
-    }
-
-    return taskResult;
+    // Max turns exhausted or LLM stopped without calling a completion tool
+    return {
+      taskId: task.taskId,
+      status: 'failed',
+      reason: 'LLM conversation ended without calling a completion tool',
+    };
   }
 }
