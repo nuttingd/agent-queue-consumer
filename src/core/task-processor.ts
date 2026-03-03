@@ -10,6 +10,7 @@ export interface TaskProcessorOptions {
   taskTimeout?: number;
   customTools?: ToolDefinition[];
   agentBackend?: AgentBackend;
+  resultValidator?: (result: unknown) => void | Promise<void>;
 }
 
 export async function processTask(
@@ -19,7 +20,13 @@ export async function processTask(
   const backend = options.agentBackend ?? new ClaudeAgentBackend();
 
   // Built-in tools (backend wraps these to detect completion)
-  const completedTool = createMarkTaskCompletedTool(task.taskId, () => {});
+  // If a resultValidator is provided, it runs inside onComplete — throwing
+  // rejects the tool call so the LLM can retry with corrected output.
+  const completedTool = createMarkTaskCompletedTool(task.taskId, (result) => {
+    if (options.resultValidator) {
+      options.resultValidator(result.result);
+    }
+  });
   const failedTool = createMarkTaskFailedTool(task.taskId, () => {});
 
   // All tools: built-in + custom

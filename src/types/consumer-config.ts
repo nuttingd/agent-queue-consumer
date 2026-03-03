@@ -17,4 +17,8 @@ export interface ConsumerConfig {
   taskTimeout?: number;
   heartbeatInterval?: number;
   shutdownTimeout?: number;
+  /** Optional callback to validate the result payload of mark_task_completed.
+   *  Throw an Error to reject the result — the error message is sent back to the
+   *  LLM so it can fix its output and retry the tool call. */
+  resultValidator?: (result: unknown) => void | Promise<void>;
 }
